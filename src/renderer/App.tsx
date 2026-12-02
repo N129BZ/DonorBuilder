@@ -1,0 +1,1312 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  LayoutDashboard,
+  Users,
+  HeartHandshake,
+  MailCheck,
+  Landmark,
+  Award,
+  FolderKanban,
+  FileBarChart2,
+  Tag,
+  Settings,
+  Plus,
+  ChevronDown,
+  HardDriveDownload,
+  Upload,
+  Download,
+  Printer,
+  FileDown,
+  HelpCircle,
+  Home,
+  ShieldAlert,
+  FileJson,
+} from 'lucide-react';
+import type {
+  AdminStatus,
+  AppView,
+  DashboardSummary,
+  Donation,
+  DonationInput,
+  Donor,
+  DonorInput,
+  Fund,
+  FundInput,
+  GrantApplication,
+  GrantApplicationInput,
+  Grantor,
+  GrantorInput,
+  GrantPayment,
+  GrantPaymentInput,
+  OrgSettings,
+  ThankYouMethod,
+} from '../shared/types';
+import { toCsvString } from '../shared/formatters';
+import { api, AppInfo } from './api';
+import { Modal, ToastMessage, ToastStack } from './components/ui';
+import { ImportCenterModal } from './components/ImportCenterModal';
+import { WelcomeOnboardingView } from './views/WelcomeOnboardingView';
+import { AdminConsoleView } from './views/AdminConsoleView';
+import { DashboardView } from './views/DashboardView';
+import { DonorFormModal, DonorsView } from './views/DonorsView';
+import { DonationFormModal, DonationsView } from './views/DonationsView';
+import { ThankYouView } from './views/ThankYouView';
+import { GrantorFormModal, GrantorsView } from './views/GrantorsView';
+import { GrantFormModal, GrantsView } from './views/GrantsView';
+import { FundsView } from './views/FundsView';
+import { ReportsView } from './views/ReportsView';
+import { MailingLabelsView } from './views/MailingLabelsView';
+import { SettingsView } from './views/SettingsView';
+
+const fallbackOrg: OrgSettings = {
+  org_name: '',
+  tagline: '',
+  ein: '',
+  address_line1: '',
+  address_line2: '',
+  city: '',
+  state: '',
+  postal_code: '',
+  country: 'USA',
+  phone: '',
+  email: '',
+  website: '',
+  signatory_name: '',
+  signatory_title: '',
+  thank_you_template: '',
+  tax_statement_boilerplate: '',
+  fiscal_year_start_month: 1,
+  currency_symbol: '$',
+  org_initialized: false,
+};
+
+export const App: React.FC = () => {
+  const [initialLoaded, setInitialLoaded] = useState(false);
+  const [view, setView] = useState<AppView>('dashboard');
+  const [org, setOrg] = useState<OrgSettings>(fallbackOrg);
+  const [adminStatus, setAdminStatus] = useState<AdminStatus>({
+    passphraseConfigured: false,
+    isDatabaseEmpty: true,
+    orgInitialized: false,
+  });
+  const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
+  const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [donors, setDonors] = useState<Donor[]>([]);
+  const [donations, setDonations] = useState<Donation[]>([]);
+  const [funds, setFunds] = useState<Fund[]>([]);
+  const [grantors, setGrantors] = useState<Grantor[]>([]);
+  const [grants, setGrants] = useState<GrantApplication[]>([]);
+  const [grantPayments, setGrantPayments] = useState<GrantPayment[]>([]);
+
+  // Global Quick Modals
+  const [quickDonorOpen, setQuickDonorOpen] = useState(false);
+  const [quickDonationOpen, setQuickDonationOpen] = useState(false);
+  const [preselectedDonorId, setPreselectedDonorId] = useState<number | null>(null);
+  const [quickGrantorOpen, setQuickGrantorOpen] = useState(false);
+  const [quickGrantOpen, setQuickGrantOpen] = useState(false);
+  const [preselectedGrantorId, setPreselectedGrantorId] = useState<number | null>(null);
+  const [triggerNewFundModal, setTriggerNewFundModal] = useState(false);
+  const [importCenterOpen, setImportCenterOpen] = useState(false);
+  const [highlightAdminZeroOut, setHighlightAdminZeroOut] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
+
+  // Top Header Dropdowns
+  const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
+
+  // Toast Notifications
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const notify = useCallback((type: ToastMessage['type'], text: string) => {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    setToasts((prev) => [...prev, { id, type, text }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    try {
+      const [
+        orgData,
+        adminData,
+        infoData,
+        sumData,
+        donorsData,
+        donationsData,
+        fundsData,
+        grantorsData,
+        grantsData,
+        grantPaymentsData,
+      ] = await Promise.all([
+        api.getOrgSettings(),
+        api.getAdminStatus(),
+        api.getAppInfo(),
+        api.getDashboardSummary(),
+        api.listDonors(),
+        api.listDonations(),
+        api.listFunds(),
+        api.listGrantors(),
+        api.listGrantApplications(),
+        api.listGrantPayments(),
+      ]);
+      setOrg(orgData);
+      setAdminStatus(adminData);
+      setAppInfo(infoData);
+      setSummary(sumData);
+      setDonors(donorsData);
+      setDonations(donationsData);
+      setFunds(fundsData);
+      setGrantors(grantorsData);
+      setGrants(grantsData);
+      setGrantPayments(grantPaymentsData);
+      setInitialLoaded(true);
+    } catch (err) {
+      console.error('HabitatTrack refreshAll error:', err);
+      notify('error', `Failed to load data: ${(err as Error).message}`);
+      setInitialLoaded(true);
+    }
+  }, [notify]);
+
+  useEffect(() => {
+    refreshAll();
+    const unsubDb = api.onDatabaseChanged(() => {
+      refreshAll();
+    });
+    return unsubDb;
+  }, [refreshAll]);
+
+  // CSV & JSON Export / Import Handlers
+  const handleExportDonorsCsv = useCallback(async () => {
+    const csv = toCsvString(
+      [
+        'ID',
+        'Donor Type',
+        'Title',
+        'First Name',
+        'Last Name',
+        'Organization Name',
+        'Envelope Name',
+        'Salutation',
+        'Email',
+        'Phone',
+        'Address Line 1',
+        'Address Line 2',
+        'City',
+        'State',
+        'Postal Code',
+        'Country',
+        'Tier',
+        'Opt In Mail',
+        'Lifetime Donated',
+        'Gifts Count',
+        'Last Donation Date',
+      ],
+      donors.map((d) => [
+        d.id,
+        d.donor_type,
+        d.title,
+        d.first_name,
+        d.last_name,
+        d.organization_name,
+        d.envelope_name,
+        d.salutation,
+        d.email,
+        d.phone,
+        d.address_line1,
+        d.address_line2,
+        d.city,
+        d.state,
+        d.postal_code,
+        d.country,
+        d.donor_tier,
+        d.opt_in_mail,
+        d.total_donated,
+        d.donation_count,
+        d.last_donation_date,
+      ])
+    );
+    const res = await api.saveCsvFile('HabitatTrack-Donors.csv', csv);
+    if (!res.canceled && res.filePath) {
+      notify('success', `Exported ${donors.length} donors to ${res.filePath}`);
+    }
+  }, [donors, notify]);
+
+  const handleExportDonationsCsv = useCallback(async () => {
+    const csv = toCsvString(
+      [
+        'Receipt #',
+        'Date',
+        'Donor',
+        'Fund',
+        'Campaign',
+        'Amount',
+        'Tax Deductible',
+        'Payment Method',
+        'Reference #',
+        'Type',
+        'Thank-You Status',
+        'Thank-You Sent Date',
+        'Thank-You Method',
+      ],
+      donations.map((dn) => [
+        dn.receipt_number,
+        dn.donation_date,
+        dn.donor_display_name,
+        dn.fund_name,
+        dn.campaign_name,
+        dn.amount,
+        dn.tax_deductible_amount,
+        dn.payment_method,
+        dn.reference_number,
+        dn.donation_type,
+        dn.thank_you_status,
+        dn.thank_you_sent_date,
+        dn.thank_you_method,
+      ])
+    );
+    const res = await api.saveCsvFile('HabitatTrack-Donations.csv', csv);
+    if (!res.canceled && res.filePath) {
+      notify('success', `Exported ${donations.length} donations to ${res.filePath}`);
+    }
+  }, [donations, notify]);
+
+  const handleExportGrantsCsv = useCallback(async () => {
+    const csv = toCsvString(
+      [
+        'Grant Title',
+        'Grantor',
+        'Grantor Type',
+        'Grant #',
+        'Status',
+        'Fund',
+        'Deadline',
+        'Amount Requested',
+        'Amount Awarded',
+        'Amount Received',
+        'Balance Remaining',
+        'Next Report Due',
+      ],
+      grants.map((g) => [
+        g.grant_title,
+        g.grantor_name,
+        g.grantor_type,
+        g.grant_number,
+        g.status,
+        g.fund_name,
+        g.application_deadline,
+        g.amount_requested,
+        g.amount_awarded,
+        g.amount_received,
+        g.balance_remaining,
+        g.next_report_due_date,
+      ])
+    );
+    const res = await api.saveCsvFile('HabitatTrack-Grants.csv', csv);
+    if (!res.canceled && res.filePath) {
+      notify('success', `Exported ${grants.length} grant records to ${res.filePath}`);
+    }
+  }, [grants, notify]);
+
+  const handleExportJsonArchive = useCallback(async () => {
+    try {
+      const res = await api.exportJsonArchiveDialog();
+      if (!res.canceled && res.filePath) {
+        notify('success', `Exported full JSON archive to ${res.filePath}`);
+      }
+    } catch (err) {
+      notify('error', `Archive export failed: ${(err as Error).message}`);
+    }
+  }, [notify]);
+
+  const handleImportDonorsCsv = useCallback(async () => {
+    try {
+      const res = await api.importDonorsCsvDialog();
+      if (!res.canceled) {
+        await refreshAll();
+        if (res.donorsImported > 0) {
+          setView('donors');
+          notify(
+            'success',
+            `Imported ${res.donorsImported} donor(s)${
+              res.skipped ? ` (${res.skipped} empty rows skipped)` : ''
+            }`
+          );
+        } else {
+          const cols = res.detectedHeaders?.length
+            ? ` (Found columns: ${res.detectedHeaders.join(', ')})`
+            : '';
+          notify(
+            'error',
+            `No donor records could be parsed from CSV${cols}`
+          );
+        }
+      }
+    } catch (err) {
+      notify('error', `Donors CSV import failed: ${(err as Error).message}`);
+    }
+  }, [refreshAll, notify]);
+
+  const handleImportDonationsCsv = useCallback(async () => {
+    try {
+      const res = await api.importDonationsCsvDialog();
+      if (!res.canceled) {
+        await refreshAll();
+        notify(
+          'success',
+          `Imported ${res.donationsImported} donation(s) and ${res.donorsImported} new donor(s)`
+        );
+      }
+    } catch (err) {
+      notify('error', `Donations CSV import failed: ${(err as Error).message}`);
+    }
+  }, [refreshAll, notify]);
+
+  const handleImportGrantsCsv = useCallback(async () => {
+    try {
+      const res = await api.importGrantsCsvDialog();
+      if (!res.canceled) {
+        await refreshAll();
+        notify(
+          'success',
+          `Imported ${res.grantorsImported} grantor(s) and ${res.grantsImported} grant application(s)`
+        );
+      }
+    } catch (err) {
+      notify('error', `Grants CSV import failed: ${(err as Error).message}`);
+    }
+  }, [refreshAll, notify]);
+
+  const handleImportJsonArchive = useCallback(async () => {
+    try {
+      const res = await api.importJsonArchiveDialog();
+      if (!res.canceled) {
+        await refreshAll();
+        notify(
+          'success',
+          `Imported ${res.donorsImported} donors, ${res.donationsImported} donations, and ${res.grantsImported} grants`
+        );
+      }
+    } catch (err) {
+      notify('error', `JSON archive import failed: ${(err as Error).message}`);
+    }
+  }, [refreshAll, notify]);
+
+  const handleEmptyDbRestoreSqlite = useCallback(async () => {
+    try {
+      const res = await api.restoreDatabase();
+      if (!res.canceled) {
+        await refreshAll();
+        notify('success', `Opened SQLite database from ${res.filePath}`);
+      }
+    } catch (err) {
+      notify('error', `Database open failed: ${(err as Error).message}`);
+    }
+  }, [refreshAll, notify]);
+
+  const handleBackupDb = useCallback(async () => {
+    try {
+      const res = await api.backupDatabase();
+      if (!res.canceled && res.filePath) {
+        notify('success', `Database backup saved to ${res.filePath}`);
+      }
+    } catch (err) {
+      notify('error', `Backup failed: ${(err as Error).message}`);
+    }
+  }, [notify]);
+
+  const handleExportPdf = useCallback(
+    async (
+      filename = `HabitatTrack-${view}.pdf`,
+      options?: { landscape?: boolean; noMargins?: boolean }
+    ) => {
+      try {
+        const mergedOptions = {
+          ...options,
+          noMargins: options?.noMargins ?? view === 'labels',
+        };
+        const res = await api.exportCurrentViewPdf(filename, mergedOptions);
+        if (!res.canceled && res.filePath) {
+          notify('success', `Saved PDF to ${res.filePath}`);
+        }
+      } catch (err) {
+        notify('error', `PDF export failed: ${(err as Error).message}`);
+      }
+    },
+    [view, notify]
+  );
+
+  const handlePrint = useCallback(
+    async (options?: { noMargins?: boolean; landscape?: boolean }) => {
+      await api.printCurrentView({
+        ...options,
+        noMargins: options?.noMargins ?? view === 'labels',
+      });
+    },
+    [view]
+  );
+
+  // Wire Native Electron Menu Commands
+  useEffect(() => {
+    const unsubscribe = api.onMenuCommand((cmd) => {
+      if (cmd.type === 'navigate') {
+        setHighlightAdminZeroOut(false);
+        setView(cmd.view);
+      } else if (cmd.type === 'modal') {
+        if (cmd.modal === 'new-donor') setQuickDonorOpen(true);
+        else if (cmd.modal === 'new-donation') {
+          setPreselectedDonorId(null);
+          setQuickDonationOpen(true);
+        } else if (cmd.modal === 'new-grantor') setQuickGrantorOpen(true);
+        else if (cmd.modal === 'new-grant') {
+          setPreselectedGrantorId(null);
+          setQuickGrantOpen(true);
+        } else if (cmd.modal === 'new-fund') {
+          setView('funds');
+          setTriggerNewFundModal(true);
+        } else if (cmd.modal === 'import-center') {
+          setImportCenterOpen(true);
+        } else if (cmd.modal === 'admin-zero-out') {
+          setHighlightAdminZeroOut(true);
+          setView('admin');
+        } else if (cmd.modal === 'about') setAboutOpen(true);
+      } else if (cmd.type === 'action') {
+        if (cmd.action === 'backup-db') handleBackupDb();
+        else if (cmd.action === 'import-donors-csv') handleImportDonorsCsv();
+        else if (cmd.action === 'import-donations-csv') handleImportDonationsCsv();
+        else if (cmd.action === 'import-grants-csv') handleImportGrantsCsv();
+        else if (cmd.action === 'import-json-archive') handleImportJsonArchive();
+        else if (cmd.action === 'export-json-archive') handleExportJsonArchive();
+        else if (cmd.action === 'export-donors-csv') handleExportDonorsCsv();
+        else if (cmd.action === 'export-donations-csv') handleExportDonationsCsv();
+        else if (cmd.action === 'export-grants-csv') handleExportGrantsCsv();
+        else if (cmd.action === 'export-pdf') handleExportPdf();
+        else if (cmd.action === 'print') handlePrint();
+      }
+    });
+    return unsubscribe;
+  }, [
+    handleBackupDb,
+    handleImportDonorsCsv,
+    handleImportDonationsCsv,
+    handleImportGrantsCsv,
+    handleImportJsonArchive,
+    handleExportJsonArchive,
+    handleExportDonorsCsv,
+    handleExportDonationsCsv,
+    handleExportGrantsCsv,
+    handleExportPdf,
+    handlePrint,
+  ]);
+
+  // CRUD Mutations
+  const handleSaveDonor = async (input: DonorInput, id?: number) => {
+    if (id) {
+      await api.updateDonor(id, input);
+      notify('success', 'Donor profile updated');
+    } else {
+      await api.createDonor(input);
+      notify('success', 'New donor created');
+    }
+    await refreshAll();
+  };
+
+  const handleDeleteDonor = async (id: number) => {
+    await api.deleteDonor(id);
+    notify('info', 'Donor deleted');
+    await refreshAll();
+  };
+
+  const handleSaveDonation = async (input: DonationInput, id?: number) => {
+    if (id) {
+      await api.updateDonation(id, input);
+      notify('success', 'Donation updated');
+    } else {
+      await api.createDonation(input);
+      notify('success', 'Donation recorded');
+    }
+    await refreshAll();
+  };
+
+  const handleDeleteDonation = async (id: number) => {
+    await api.deleteDonation(id);
+    notify('info', 'Donation removed');
+    await refreshAll();
+  };
+
+  const handleMarkThankYouSent = async (
+    ids: number[],
+    sentDate: string,
+    method: ThankYouMethod,
+    sentBy: string
+  ) => {
+    const count = await api.markThankYouSent(ids, sentDate, method, sentBy);
+    notify('success', `Marked ${count} thank-you letter${count === 1 ? '' : 's'} as sent`);
+    await refreshAll();
+  };
+
+  const handleSaveGrantor = async (input: GrantorInput, id?: number) => {
+    if (id) {
+      await api.updateGrantor(id, input);
+      notify('success', 'Grantor organization updated');
+    } else {
+      await api.createGrantor(input);
+      notify('success', 'Grantor organization added');
+    }
+    await refreshAll();
+  };
+
+  const handleDeleteGrantor = async (id: number) => {
+    await api.deleteGrantor(id);
+    notify('info', 'Grantor organization deleted');
+    await refreshAll();
+  };
+
+  const handleSaveGrant = async (input: GrantApplicationInput, id?: number) => {
+    if (id) {
+      await api.updateGrantApplication(id, input);
+      notify('success', 'Grant record updated');
+    } else {
+      await api.createGrantApplication(input);
+      notify('success', 'Grant application created');
+    }
+    await refreshAll();
+  };
+
+  const handleDeleteGrant = async (id: number) => {
+    await api.deleteGrantApplication(id);
+    notify('info', 'Grant application deleted');
+    await refreshAll();
+  };
+
+  const handleCreateGrantPayment = async (input: GrantPaymentInput) => {
+    await api.createGrantPayment(input);
+    notify('success', 'Grant payment disbursement recorded');
+    await refreshAll();
+  };
+
+  const handleDeleteGrantPayment = async (id: number) => {
+    await api.deleteGrantPayment(id);
+    notify('info', 'Grant disbursement removed');
+    await refreshAll();
+  };
+
+  const handleSaveFund = async (input: FundInput, id?: number) => {
+    if (id) {
+      await api.updateFund(id, input);
+      notify('success', 'Fund updated');
+    } else {
+      await api.createFund(input);
+      notify('success', 'Fund created');
+    }
+    await refreshAll();
+  };
+
+  const handleDeleteFund = async (id: number) => {
+    await api.deleteFund(id);
+    notify('info', 'Fund removed');
+    await refreshAll();
+  };
+
+  if (!initialLoaded) {
+    return (
+      <div className="h-screen w-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
+        Opening HabitatTrack database...
+      </div>
+    );
+  }
+
+  // WHEN DATABASE IS COMPLETELY EMPTY & UNINITIALIZED:
+  // Automatically present the Empty-Database Welcome & Import Screen!
+  const showEmptyWelcomeScreen =
+    adminStatus.isDatabaseEmpty && !adminStatus.orgInitialized;
+
+  if (showEmptyWelcomeScreen) {
+    return (
+      <>
+        <WelcomeOnboardingView
+          adminStatus={adminStatus}
+          onInitializeOrg={async (settings, options) => {
+            await api.initializeNewOrganization(settings, options);
+            setView('dashboard');
+            await refreshAll();
+            notify('success', `Initialized empty workspace for ${settings.org_name}`);
+          }}
+          onImportDonorsCsv={handleImportDonorsCsv}
+          onImportDonationsCsv={handleImportDonationsCsv}
+          onImportGrantsCsv={handleImportGrantsCsv}
+          onImportJsonArchive={handleImportJsonArchive}
+          onRestoreSqlite={handleEmptyDbRestoreSqlite}
+          onLoadSampleOrg={async () => {
+            await api.seedDemoData();
+            setView('dashboard');
+            await refreshAll();
+            notify('info', 'Sample evaluation organization loaded');
+          }}
+          onNotify={notify}
+        />
+        <ToastStack
+          toasts={toasts}
+          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        />
+      </>
+    );
+  }
+
+  const pendingThankYous = summary?.pendingThankYouCount || 0;
+
+  const navGroups: Array<{
+    label: string;
+    items: Array<{
+      id: AppView;
+      title: string;
+      icon: React.ReactNode;
+      badge?: number;
+    }>;
+  }> = [
+    {
+      label: 'Overview',
+      items: [
+        {
+          id: 'dashboard',
+          title: 'Dashboard',
+          icon: <LayoutDashboard className="w-4 h-4" />,
+        },
+      ],
+    },
+    {
+      label: 'Donors & Stewardship',
+      items: [
+        {
+          id: 'donors',
+          title: 'Donors Directory',
+          icon: <Users className="w-4 h-4" />,
+          badge: donors.length,
+        },
+        {
+          id: 'donations',
+          title: 'Donations Ledger',
+          icon: <HeartHandshake className="w-4 h-4" />,
+        },
+        {
+          id: 'thank-yous',
+          title: 'Thank-You Letters',
+          icon: <MailCheck className="w-4 h-4" />,
+          badge: pendingThankYous > 0 ? pendingThankYous : undefined,
+        },
+        {
+          id: 'funds',
+          title: 'Funds & Campaigns',
+          icon: <FolderKanban className="w-4 h-4" />,
+        },
+      ],
+    },
+    {
+      label: 'Grants Management',
+      items: [
+        {
+          id: 'grantors',
+          title: 'Grantors',
+          icon: <Landmark className="w-4 h-4" />,
+          badge: grantors.length,
+        },
+        {
+          id: 'grants',
+          title: 'Grants & Proposals',
+          icon: <Award className="w-4 h-4" />,
+          badge: grants.length,
+        },
+      ],
+    },
+    {
+      label: 'Output & Settings',
+      items: [
+        {
+          id: 'reports',
+          title: 'Reports & Tax Statements',
+          icon: <FileBarChart2 className="w-4 h-4" />,
+        },
+        {
+          id: 'labels',
+          title: 'Mailing Labels & Env.',
+          icon: <Tag className="w-4 h-4" />,
+        },
+        {
+          id: 'settings',
+          title: 'Organization Settings',
+          icon: <Settings className="w-4 h-4" />,
+        },
+      ],
+    },
+    {
+      label: 'Administration (Restricted)',
+      items: [
+        {
+          id: 'admin',
+          title: 'Admin Console',
+          icon: <ShieldAlert className="w-4 h-4" />,
+        },
+      ],
+    },
+  ];
+
+  return (
+    <div
+      className="h-screen w-screen flex overflow-hidden bg-slate-50"
+      onClick={() => {
+        if (createMenuOpen) setCreateMenuOpen(false);
+        if (fileMenuOpen) setFileMenuOpen(false);
+      }}
+    >
+      {/* Left Navigation Sidebar */}
+      <aside className="no-print w-64 bg-slate-900 text-slate-200 flex flex-col shrink-0 select-none border-r border-slate-800">
+        <div className="px-5 py-4 flex items-center gap-3 border-b border-slate-800">
+          <div className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-sm shrink-0">
+            <Home className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="font-bold text-white text-sm tracking-tight truncate">
+              HabitatTrack
+            </div>
+            <div className="text-[11px] text-emerald-400 font-medium truncate">
+              Non-Profit CRM &amp; Grants
+            </div>
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+          {navGroups.map((group) => (
+            <div key={group.label}>
+              <div className="px-2.5 mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                {group.label}
+              </div>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const active = view === item.id;
+                  const isAmberBadge = item.id === 'thank-yous' && pendingThankYous > 0;
+                  const isAdminItem = item.id === 'admin';
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setHighlightAdminZeroOut(false);
+                        setView(item.id);
+                      }}
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
+                        active
+                          ? isAdminItem
+                            ? 'bg-rose-600 text-white shadow-xs'
+                            : 'bg-emerald-600 text-white shadow-xs'
+                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {item.icon}
+                        {item.title}
+                      </span>
+                      {item.badge !== undefined && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                            isAmberBadge
+                              ? 'bg-amber-400 text-amber-950'
+                              : active
+                              ? 'bg-emerald-700 text-emerald-100'
+                              : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
+
+        <div className="p-3 border-t border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
+          <span className="truncate">{org.org_name || 'Unconfigured Org'}</span>
+          <button
+            type="button"
+            onClick={() => setAboutOpen(true)}
+            className="p-1 text-slate-400 hover:text-white rounded"
+            title="About & Keyboard Shortcuts"
+          >
+            <HelpCircle className="w-4 h-4" />
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        {/* Top In-Window Menu & Quick Actions Bar */}
+        <header className="no-print h-13 bg-white border-b border-slate-200 px-6 flex items-center justify-between shrink-0 z-20">
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="font-semibold text-slate-700">
+              {org.org_name || 'New Non-Profit Organization'}
+            </span>
+            <span>•</span>
+            <span>EIN: {org.ein || 'Unconfigured'}</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {/* Quick Create Menu */}
+            <div className="relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => {
+                  setCreateMenuOpen(!createMenuOpen);
+                  setFileMenuOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Quick Create
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {createMenuOpen && (
+                <div className="absolute right-0 mt-1.5 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs z-40">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateMenuOpen(false);
+                      setQuickDonorOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium"
+                  >
+                    <span>New Donor...</span>
+                    <span className="text-[10px] text-slate-400">Ctrl+N</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateMenuOpen(false);
+                      setPreselectedDonorId(null);
+                      setQuickDonationOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium"
+                  >
+                    <span>Record Donation...</span>
+                    <span className="text-[10px] text-slate-400">Ctrl+D</span>
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateMenuOpen(false);
+                      setQuickGrantorOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 font-medium"
+                  >
+                    New Grantor Organization...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateMenuOpen(false);
+                      setPreselectedGrantorId(null);
+                      setQuickGrantOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between text-slate-700 font-medium"
+                  >
+                    <span>New Grant Application...</span>
+                    <span className="text-[10px] text-slate-400">Ctrl+G</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCreateMenuOpen(false);
+                      setView('funds');
+                      setTriggerNewFundModal(true);
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 font-medium"
+                  >
+                    New Fund / Campaign...
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* File, Import/Export & Backup Menu */}
+            <div className="relative" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => {
+                  setFileMenuOpen(!fileMenuOpen);
+                  setCreateMenuOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition"
+              >
+                File &amp; Tools
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              {fileMenuOpen && (
+                <div className="absolute right-0 mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs z-40">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileMenuOpen(false);
+                      setImportCenterOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between text-emerald-800 font-semibold"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Upload className="w-3.5 h-3.5 text-emerald-600" />
+                      Import Data Wizard...
+                    </span>
+                    <span className="text-[10px] text-slate-400">Ctrl+I</span>
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileMenuOpen(false);
+                      handleExportDonorsCsv();
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
+                  >
+                    <Download className="w-3.5 h-3.5 text-slate-400" />
+                    Export Donors CSV...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileMenuOpen(false);
+                      handleExportDonationsCsv();
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
+                  >
+                    <Download className="w-3.5 h-3.5 text-slate-400" />
+                    Export Donations CSV...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileMenuOpen(false);
+                      handleExportGrantsCsv();
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
+                  >
+                    <Download className="w-3.5 h-3.5 text-slate-400" />
+                    Export Grants CSV...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileMenuOpen(false);
+                      handleExportJsonArchive();
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
+                  >
+                    <FileJson className="w-3.5 h-3.5 text-slate-400" />
+                    Export Full JSON Archive...
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileMenuOpen(false);
+                      handleExportPdf();
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
+                  >
+                    <FileDown className="w-3.5 h-3.5 text-slate-400" />
+                    Save Current View as PDF...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileMenuOpen(false);
+                      handlePrint();
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-slate-400" />
+                    Print Current View...
+                  </button>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileMenuOpen(false);
+                      handleBackupDb();
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 font-medium"
+                  >
+                    <HardDriveDownload className="w-3.5 h-3.5 text-emerald-600" />
+                    Backup SQLite Database...
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFileMenuOpen(false);
+                      setHighlightAdminZeroOut(true);
+                      setView('admin');
+                    }}
+                    className="w-full px-3.5 py-2 text-left hover:bg-rose-50 flex items-center gap-2 text-rose-700 font-medium"
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
+                    Admin: Zero Out for New Org...
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Scrollable Workspace */}
+        <main className="app-shell-main flex-1 overflow-y-auto p-6">
+          {view === 'dashboard' && (
+            <DashboardView
+              summary={summary}
+              org={org}
+              onNavigate={setView}
+              onQuickModal={(m) => {
+                if (m === 'new-donor') setQuickDonorOpen(true);
+                else if (m === 'new-donation') {
+                  setPreselectedDonorId(null);
+                  setQuickDonationOpen(true);
+                } else if (m === 'new-grantor') setQuickGrantorOpen(true);
+                else if (m === 'new-grant') {
+                  setPreselectedGrantorId(null);
+                  setQuickGrantOpen(true);
+                } else if (m === 'import-center') {
+                  setImportCenterOpen(true);
+                }
+              }}
+            />
+          )}
+
+          {view === 'donors' && (
+            <DonorsView
+              donors={donors}
+              donations={donations}
+              org={org}
+              onSaveDonor={handleSaveDonor}
+              onDeleteDonor={handleDeleteDonor}
+              onOpenNewDonationForDonor={(donorId) => {
+                setPreselectedDonorId(donorId);
+                setQuickDonationOpen(true);
+              }}
+              onImportCsv={handleImportDonorsCsv}
+              onExportCsv={handleExportDonorsCsv}
+            />
+          )}
+
+          {view === 'donations' && (
+            <DonationsView
+              donations={donations}
+              donors={donors}
+              funds={funds}
+              org={org}
+              onSaveDonation={handleSaveDonation}
+              onDeleteDonation={handleDeleteDonation}
+              onMarkThankYouSent={handleMarkThankYouSent}
+              onExportCsv={handleExportDonationsCsv}
+              onExportPdf={handleExportPdf}
+              onPrint={handlePrint}
+            />
+          )}
+
+          {view === 'thank-yous' && (
+            <ThankYouView
+              donations={donations}
+              org={org}
+              onMarkSent={handleMarkThankYouSent}
+              onExportPdf={handleExportPdf}
+              onPrint={handlePrint}
+            />
+          )}
+
+          {view === 'grantors' && (
+            <GrantorsView
+              grantors={grantors}
+              grants={grants}
+              org={org}
+              onSaveGrantor={handleSaveGrantor}
+              onDeleteGrantor={handleDeleteGrantor}
+              onOpenNewGrantForGrantor={(grantorId) => {
+                setPreselectedGrantorId(grantorId);
+                setQuickGrantOpen(true);
+              }}
+            />
+          )}
+
+          {view === 'grants' && (
+            <GrantsView
+              grants={grants}
+              grantPayments={grantPayments}
+              grantors={grantors}
+              funds={funds}
+              org={org}
+              onSaveGrant={handleSaveGrant}
+              onDeleteGrant={handleDeleteGrant}
+              onCreateGrantPayment={handleCreateGrantPayment}
+              onDeleteGrantPayment={handleDeleteGrantPayment}
+              onExportCsv={handleExportGrantsCsv}
+            />
+          )}
+
+          {view === 'funds' && (
+            <FundsView
+              funds={funds}
+              org={org}
+              openCreateModalExternal={triggerNewFundModal}
+              onConsumeExternalModal={() => setTriggerNewFundModal(false)}
+              onSaveFund={handleSaveFund}
+              onDeleteFund={handleDeleteFund}
+            />
+          )}
+
+          {view === 'reports' && (
+            <ReportsView
+              donors={donors}
+              org={org}
+              onExportPdf={handleExportPdf}
+              onPrint={handlePrint}
+              onNotify={notify}
+            />
+          )}
+
+          {view === 'labels' && (
+            <MailingLabelsView
+              funds={funds}
+              org={org}
+              onExportPdf={handleExportPdf}
+              onPrint={handlePrint}
+              onNotify={notify}
+            />
+          )}
+
+          {view === 'settings' && (
+            <SettingsView
+              org={org}
+              appInfo={appInfo}
+              onSaveOrg={async (updated) => {
+                const next = await api.updateOrgSettings(updated);
+                setOrg(next);
+                notify('success', 'Organization settings saved');
+              }}
+              onBackupDb={handleBackupDb}
+              onExportJsonArchive={handleExportJsonArchive}
+              onNavigate={setView}
+            />
+          )}
+
+          {view === 'admin' && (
+            <AdminConsoleView
+              adminStatus={adminStatus}
+              appInfo={appInfo}
+              highlightZeroOut={highlightAdminZeroOut}
+              onBackupDb={handleBackupDb}
+              onExportJsonArchive={handleExportJsonArchive}
+              onAfterZeroOut={async () => {
+                setView('dashboard');
+                await refreshAll();
+              }}
+              onAfterRestoreOrSeed={async () => {
+                await refreshAll();
+              }}
+              onRefreshAdminStatus={async () => {
+                const st = await api.getAdminStatus();
+                setAdminStatus(st);
+              }}
+              onNotify={notify}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Global Modals */}
+      <ImportCenterModal
+        open={importCenterOpen}
+        allowSqliteRestore={adminStatus.isDatabaseEmpty}
+        onClose={() => setImportCenterOpen(false)}
+        onImportDonorsCsv={handleImportDonorsCsv}
+        onImportDonationsCsv={handleImportDonationsCsv}
+        onImportGrantsCsv={handleImportGrantsCsv}
+        onImportJsonArchive={handleImportJsonArchive}
+        onRestoreSqlite={
+          adminStatus.isDatabaseEmpty ? handleEmptyDbRestoreSqlite : undefined
+        }
+        onNotify={notify}
+      />
+
+      <DonorFormModal
+        open={quickDonorOpen}
+        editingDonor={null}
+        onClose={() => setQuickDonorOpen(false)}
+        onSave={handleSaveDonor}
+      />
+
+      <DonationFormModal
+        open={quickDonationOpen}
+        editingDonation={null}
+        preselectedDonorId={preselectedDonorId}
+        donors={donors}
+        funds={funds}
+        org={org}
+        onClose={() => setQuickDonationOpen(false)}
+        onSave={handleSaveDonation}
+      />
+
+      <GrantorFormModal
+        open={quickGrantorOpen}
+        editingGrantor={null}
+        onClose={() => setQuickGrantorOpen(false)}
+        onSave={handleSaveGrantor}
+      />
+
+      <GrantFormModal
+        open={quickGrantOpen}
+        editingGrant={null}
+        preselectedGrantorId={preselectedGrantorId}
+        grantors={grantors}
+        funds={funds}
+        org={org}
+        onClose={() => setQuickGrantOpen(false)}
+        onSave={handleSaveGrant}
+      />
+
+      {/* About & Shortcuts Modal */}
+      <Modal
+        open={aboutOpen}
+        title="About HabitatTrack — Non-Profit Donor & Grant Management"
+        subtitle="Self-contained desktop software for Linux and Windows"
+        maxWidthClass="max-w-lg"
+        onClose={() => setAboutOpen(false)}
+      >
+        <div className="space-y-4 text-xs text-slate-600 leading-relaxed">
+          <p>
+            <strong>HabitatTrack</strong> provides 100% offline, self-contained stewardship tracking
+            for non-profit organizations — powered by an embedded Chromium GUI and built-in SQLite
+            database with zero reliance on external web browsers or cloud servers.
+          </p>
+          <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-1.5">
+            <div className="font-bold text-slate-800 uppercase">Keyboard Shortcuts</div>
+            <div className="grid grid-cols-2 gap-1">
+              <span>Import Wizard: <kbd className="font-mono bg-white px-1 border rounded">Ctrl+I</kbd></span>
+              <span>Admin Console: <kbd className="font-mono bg-white px-1 border rounded">Ctrl+Shift+A</kbd></span>
+              <span>New Donor: <kbd className="font-mono bg-white px-1 border rounded">Ctrl+N</kbd></span>
+              <span>Record Donation: <kbd className="font-mono bg-white px-1 border rounded">Ctrl+D</kbd></span>
+              <span>New Grant App: <kbd className="font-mono bg-white px-1 border rounded">Ctrl+G</kbd></span>
+              <span>Backup SQLite DB: <kbd className="font-mono bg-white px-1 border rounded">Ctrl+B</kbd></span>
+            </div>
+          </div>
+          {appInfo && (
+            <div className="text-[11px] text-slate-400">
+              Version {appInfo.version} • Electron {appInfo.electronVersion} • Database:{' '}
+              {appInfo.dbPath}
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      <ToastStack
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+    </div>
+  );
+};

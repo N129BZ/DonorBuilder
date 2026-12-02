@@ -1,0 +1,239 @@
+import { app, BrowserWindow, Menu, MenuItemConstructorOptions, shell } from 'electron';
+import type { MenuCommand } from '../shared/types';
+
+export function buildApplicationMenu(
+  getMainWindow: () => BrowserWindow | null
+): Menu {
+  const send = (cmd: MenuCommand) => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('menu:command', cmd);
+    }
+  };
+
+  const template: MenuItemConstructorOptions[] = [
+    {
+      label: '&File',
+      submenu: [
+        {
+          label: 'Import Data Wizard (CSV / JSON / SQLite)...',
+          accelerator: 'CmdOrCtrl+I',
+          click: () => send({ type: 'modal', modal: 'import-center' }),
+        },
+        {
+          label: 'Direct CSV / JSON Imports',
+          submenu: [
+            {
+              label: 'Import Donors CSV...',
+              click: () => send({ type: 'action', action: 'import-donors-csv' }),
+            },
+            {
+              label: 'Import Donations CSV...',
+              click: () => send({ type: 'action', action: 'import-donations-csv' }),
+            },
+            {
+              label: 'Import Grantors & Grants CSV...',
+              click: () => send({ type: 'action', action: 'import-grants-csv' }),
+            },
+            { type: 'separator' },
+            {
+              label: 'Import Organization JSON Archive...',
+              click: () => send({ type: 'action', action: 'import-json-archive' }),
+            },
+          ],
+        },
+        {
+          label: 'Export Data',
+          submenu: [
+            {
+              label: 'Export Donors CSV...',
+              click: () => send({ type: 'action', action: 'export-donors-csv' }),
+            },
+            {
+              label: 'Export Donations CSV...',
+              click: () => send({ type: 'action', action: 'export-donations-csv' }),
+            },
+            {
+              label: 'Export Grants & Applications CSV...',
+              click: () => send({ type: 'action', action: 'export-grants-csv' }),
+            },
+            { type: 'separator' },
+            {
+              label: 'Export Full Organization JSON Archive...',
+              click: () => send({ type: 'action', action: 'export-json-archive' }),
+            },
+          ],
+        },
+        { type: 'separator' },
+        {
+          label: 'New Donor...',
+          accelerator: 'CmdOrCtrl+N',
+          click: () => send({ type: 'modal', modal: 'new-donor' }),
+        },
+        {
+          label: 'Record New Donation...',
+          accelerator: 'CmdOrCtrl+D',
+          click: () => send({ type: 'modal', modal: 'new-donation' }),
+        },
+        {
+          label: 'New Grant Application...',
+          accelerator: 'CmdOrCtrl+G',
+          click: () => send({ type: 'modal', modal: 'new-grant' }),
+        },
+        { type: 'separator' },
+        {
+          label: 'Save Current View / Sheet as PDF...',
+          accelerator: 'CmdOrCtrl+Shift+P',
+          click: () => send({ type: 'action', action: 'export-pdf' }),
+        },
+        {
+          label: 'Print...',
+          accelerator: 'CmdOrCtrl+P',
+          click: () => send({ type: 'action', action: 'print' }),
+        },
+        { type: 'separator' },
+        {
+          label: 'Organization & Receipt Settings',
+          accelerator: 'CmdOrCtrl+,',
+          click: () => send({ type: 'navigate', view: 'settings' }),
+        },
+        { type: 'separator' },
+        { role: 'quit', label: 'Exit HabitatTrack' },
+      ],
+    },
+    {
+      label: '&Donors & Gifts',
+      submenu: [
+        {
+          label: 'Executive Dashboard',
+          accelerator: 'CmdOrCtrl+1',
+          click: () => send({ type: 'navigate', view: 'dashboard' }),
+        },
+        {
+          label: 'Donor Directory',
+          accelerator: 'CmdOrCtrl+2',
+          click: () => send({ type: 'navigate', view: 'donors' }),
+        },
+        {
+          label: 'Donations Ledger',
+          accelerator: 'CmdOrCtrl+3',
+          click: () => send({ type: 'navigate', view: 'donations' }),
+        },
+        {
+          label: 'Thank-You Letters & Receipts Queue',
+          accelerator: 'CmdOrCtrl+4',
+          click: () => send({ type: 'navigate', view: 'thank-yous' }),
+        },
+        {
+          label: 'Funds & Campaigns',
+          click: () => send({ type: 'navigate', view: 'funds' }),
+        },
+        { type: 'separator' },
+        {
+          label: 'Add Donor...',
+          click: () => send({ type: 'modal', modal: 'new-donor' }),
+        },
+        {
+          label: 'Record Donation...',
+          click: () => send({ type: 'modal', modal: 'new-donation' }),
+        },
+        {
+          label: 'Create Fund / Campaign...',
+          click: () => send({ type: 'modal', modal: 'new-fund' }),
+        },
+      ],
+    },
+    {
+      label: '&Grants',
+      submenu: [
+        {
+          label: 'Grantors Directory',
+          accelerator: 'CmdOrCtrl+5',
+          click: () => send({ type: 'navigate', view: 'grantors' }),
+        },
+        {
+          label: 'Grant Applications & Grants Received',
+          accelerator: 'CmdOrCtrl+6',
+          click: () => send({ type: 'navigate', view: 'grants' }),
+        },
+        { type: 'separator' },
+        {
+          label: 'Add Grantor Organization...',
+          click: () => send({ type: 'modal', modal: 'new-grantor' }),
+        },
+        {
+          label: 'Track New Grant Application...',
+          click: () => send({ type: 'modal', modal: 'new-grant' }),
+        },
+      ],
+    },
+    {
+      label: '&Reports & Mailings',
+      submenu: [
+        {
+          label: 'Financial, Donor & Grant Reports',
+          accelerator: 'CmdOrCtrl+7',
+          click: () => send({ type: 'navigate', view: 'reports' }),
+        },
+        {
+          label: 'Mailing Labels & Envelopes (Avery / #10)',
+          accelerator: 'CmdOrCtrl+8',
+          click: () => send({ type: 'navigate', view: 'labels' }),
+        },
+      ],
+    },
+    {
+      label: '&Tools',
+      submenu: [
+        {
+          label: 'Backup Database (.sqlite)...',
+          accelerator: 'CmdOrCtrl+B',
+          click: () => send({ type: 'action', action: 'backup-db' }),
+        },
+        {
+          label: 'Import Data Wizard...',
+          click: () => send({ type: 'modal', modal: 'import-center' }),
+        },
+        { type: 'separator' },
+        { role: 'reload' },
+        { role: 'resetZoom' },
+        { role: 'zoomIn' },
+        { role: 'zoomOut' },
+        { role: 'togglefullscreen' },
+        { role: 'toggleDevTools' },
+      ],
+    },
+    {
+      label: '&Administration',
+      submenu: [
+        {
+          label: 'Administrator Console (Protected)...',
+          accelerator: 'CmdOrCtrl+Shift+A',
+          click: () => send({ type: 'navigate', view: 'admin' }),
+        },
+        { type: 'separator' },
+        {
+          label: 'Zero Out App for New Organization (Admin Only)...',
+          click: () => send({ type: 'modal', modal: 'admin-zero-out' }),
+        },
+      ],
+    },
+    {
+      label: '&Help',
+      submenu: [
+        {
+          label: 'About HabitatTrack & User Guide',
+          click: () => send({ type: 'modal', modal: 'about' }),
+        },
+        {
+          label: 'Open Local Data Folder',
+          click: () => {
+            shell.openPath(app.getPath('userData'));
+          },
+        },
+      ],
+    },
+  ];
+
+  return Menu.buildFromTemplate(template);
+}

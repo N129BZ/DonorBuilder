@@ -1,0 +1,484 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu } from 'electron';
+import path from 'node:path';
+import fs from 'node:fs';
+import { DonorDatabase } from './database';
+import { seedDemoData } from './seed';
+import { buildApplicationMenu } from './menu';
+
+let mainWindow: BrowserWindow | null = null;
+let database: DonorDatabase | null = null;
+
+function resolveDatabasePath(): string {
+  if (process.env.HABITATTRACK_DB_PATH) {
+    return process.env.HABITATTRACK_DB_PATH;
+  }
+  if (process.env.DONORTRACK_DB_PATH) {
+    return process.env.DONORTRACK_DB_PATH;
+  }
+  const userDataDir = app.getPath('userData');
+  const targetDbPath = path.join(userDataDir, 'habitattrack.sqlite');
+  if (!fs.existsSync(targetDbPath)) {
+    const parentConfigDir = path.dirname(userDataDir);
+    for (const legacyDir of ['DonorTrack', 'donortrack']) {
+      const legacyDb = path.join(parentConfigDir, legacyDir, 'donortrack.sqlite');
+      if (fs.existsSync(legacyDb)) {
+        fs.mkdirSync(userDataDir, { recursive: true });
+        fs.copyFileSync(legacyDb, targetDbPath);
+        break;
+      }
+    }
+  }
+  return targetDbPath;
+}
+
+function initDatabase(): DonorDatabase {
+  const dbPath = resolveDatabasePath();
+  const db = new DonorDatabase(dbPath);
+
+  // Fresh databases open 100% empty so the user is presented with the
+  // Onboarding & Import experience. Demo seeding only runs if explicitly requested.
+  if (
+    (process.env.HABITATTRACK_AUTO_SEED === '1' ||
+      process.env.DONORTRACK_AUTO_SEED === '1') &&
+    db.isDatabaseEmpty()
+  ) {
+    seedDemoData(db);
+  }
+  return db;
+}
+
+function registerIpcHandlers(): void {
+  const getDb = (): DonorDatabase => {
+    if (!database) {
+      database = initDatabase();
+    }
+    return database;
+  };
+
+  ipcMain.handle('app:info', () => {
+    const db = getDb();
+    return {
+      name: 'HabitatTrack',
+      version: app.getVersion(),
+      platform: process.platform,
+      arch: process.arch,
+      electronVersion: process.versions.electron,
+      chromeVersion: process.versions.chrome,
+      nodeVersion: process.versions.node,
+      dbPath: db.dbPath,
+      counts: db.getRecordCounts(),
+    };
+  });
+
+  // Administrator Security & Strictly Admin-Only Zero-Out
+  ipcMain.handle('admin:status', () => getDb().getAdminStatus());
+  ipcMain.handle('admin:setup-passphrase', (_e, passphrase: string) => {
+    getDb().setupAdminPassphrase(passphrase);
+    return getDb().getAdminStatus();
+  });
+  ipcMain.handle('admin:verify-passphrase', (_e, passphrase: string) =>
+    getDb().verifyAdminPassphrase(passphrase)
+  );
+  ipcMain.handle(
+    'admin:change-passphrase',
+    (_e, currentPassphrase: string, newPassphrase: string) => {
+      getDb().changeAdminPassphrase(currentPassphrase, newPassphrase);
+      return { ok: true };
+    }
+  );
+  ipcMain.handle(
+    'admin:zero-out',
+    (_e, adminPassphrase: string, resetAdminPassphrase?: boolean) => {
+      const status = getDb().zeroOutForNewOrganization(
+        adminPassphrase,
+        Boolean(resetAdminPassphrase)
+      );
+      return { ok: true, status, counts: getDb().getRecordCounts() };
+    }
+  );
+
+  // Backup & Restore (overwriting a non-empty database requires Admin passphrase)
+  ipcMain.handle('db:backup', async (_evt, targetPath?: string) => {
+    const db = getDb();
+    let dest = targetPath;
+    if (!dest) {
+      const today = new Date().toISOString().slice(0, 10);
+      const res = await dialog.showSaveDialog(mainWindow!, {
+        title: 'Backup HabitatTrack Database',
+        defaultPath: `habitattrack-backup-${today}.sqlite`,
+        filters: [{ name: 'SQLite Database', extensions: ['sqlite', 'db'] }],
+      });
+      if (res.canceled || !res.filePath) {
+        return { canceled: true };
+      }
+      dest = res.filePath;
+    }
+    db.backupTo(dest);
+    return { canceled: false, filePath: dest };
+  });
+
+  ipcMain.handle(
+    'db:restore',
+    async (_evt, adminPassphrase?: string, sourcePath?: string) => {
+      const db = getDb();
+      // If the active database already contains organization records and an Admin passphrase
+      // is configured, strictly verify Admin authorization before overwriting the database.
+      if (!db.isDatabaseEmpty() && db.isAdminPassphraseSet()) {
+        if (!adminPassphrase || !db.verifyAdminPassphrase(adminPassphrase)) {
+          throw new Error(
+            'Administrator passphrase is required to overwrite an existing database.'
+          );
+        }
+      }
+
+      let src = sourcePath;
+      if (!src) {
+        const res = await dialog.showOpenDialog(mainWindow!, {
+          title: 'Import / Restore HabitatTrack SQLite Database (.sqlite, .db)',
+          properties: ['openFile'],
+          filters: [{ name: 'SQLite Database', extensions: ['sqlite', 'db'] }],
+        });
+        if (res.canceled || !res.filePaths[0]) {
+          return { canceled: true };
+        }
+        src = res.filePaths[0];
+      }
+      db.restoreFrom(src);
+      return { canceled: false, filePath: src, counts: db.getRecordCounts() };
+    }
+  );
+
+  ipcMain.handle('db:seed-demo', (_evt, adminPassphrase?: string) => {
+    const db = getDb();
+    if (!db.isDatabaseEmpty() && db.isAdminPassphraseSet()) {
+      if (!adminPassphrase || !db.verifyAdminPassphrase(adminPassphrase)) {
+        throw new Error('Administrator passphrase required to inject demo records.');
+      }
+    }
+    seedDemoData(db);
+    return { ok: true, counts: db.getRecordCounts() };
+  });
+
+  ipcMain.handle(
+    'file:save-csv',
+    async (_evt, defaultFilename: string, csvContent: string, targetPath?: string) => {
+      let dest = targetPath;
+      if (!dest) {
+        const res = await dialog.showSaveDialog(mainWindow!, {
+          title: 'Save CSV File',
+          defaultPath: defaultFilename,
+          filters: [{ name: 'CSV Spreadsheet', extensions: ['csv'] }],
+        });
+        if (res.canceled || !res.filePath) {
+          return { canceled: true };
+        }
+        dest = res.filePath;
+      }
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, '\uFEFF' + csvContent, 'utf8');
+      return { canceled: false, filePath: dest };
+    }
+  );
+
+  const notifyDbChanged = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('db:changed');
+    }
+  };
+
+  ipcMain.handle('file:import-donors-csv', async (_evt, sourcePath?: string) => {
+    const db = getDb();
+    let src = sourcePath;
+    if (!src) {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: 'Import Donors from CSV',
+        properties: ['openFile'],
+        filters: [{ name: 'CSV Files', extensions: ['csv', 'txt'] }],
+      });
+      if (res.canceled || !res.filePaths[0]) {
+        return { canceled: true };
+      }
+      src = res.filePaths[0];
+    }
+    const content = fs.readFileSync(src, 'utf8');
+    const summary = db.importDonorsCsv(content);
+    notifyDbChanged();
+    return {
+      canceled: false,
+      filePath: src,
+      donorsImported: summary.imported,
+      donationsImported: 0,
+      grantorsImported: 0,
+      grantsImported: 0,
+      fundsImported: 0,
+      skipped: summary.skipped,
+      detectedHeaders: summary.detectedHeaders,
+    };
+  });
+
+  ipcMain.handle('file:import-donations-csv', async (_evt, sourcePath?: string) => {
+    const db = getDb();
+    let src = sourcePath;
+    if (!src) {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: 'Import Donations from CSV',
+        properties: ['openFile'],
+        filters: [{ name: 'CSV Files', extensions: ['csv', 'txt'] }],
+      });
+      if (res.canceled || !res.filePaths[0]) {
+        return { canceled: true };
+      }
+      src = res.filePaths[0];
+    }
+    const content = fs.readFileSync(src, 'utf8');
+    const summary = db.importDonationsCsv(content);
+    return { canceled: false, filePath: src, ...summary };
+  });
+
+  ipcMain.handle('file:import-grants-csv', async (_evt, sourcePath?: string) => {
+    const db = getDb();
+    let src = sourcePath;
+    if (!src) {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: 'Import Grantors & Grants from CSV',
+        properties: ['openFile'],
+        filters: [{ name: 'CSV Files', extensions: ['csv', 'txt'] }],
+      });
+      if (res.canceled || !res.filePaths[0]) {
+        return { canceled: true };
+      }
+      src = res.filePaths[0];
+    }
+    const content = fs.readFileSync(src, 'utf8');
+    const summary = db.importGrantsCsv(content);
+    return { canceled: false, filePath: src, ...summary };
+  });
+
+  ipcMain.handle('file:export-json-archive', async (_evt, targetPath?: string) => {
+    const db = getDb();
+    let dest = targetPath;
+    if (!dest) {
+      const today = new Date().toISOString().slice(0, 10);
+      const res = await dialog.showSaveDialog(mainWindow!, {
+        title: 'Export Full Organization JSON Archive',
+        defaultPath: `habitattrack-archive-${today}.json`,
+        filters: [{ name: 'HabitatTrack JSON Archive', extensions: ['json'] }],
+      });
+      if (res.canceled || !res.filePath) {
+        return { canceled: true };
+      }
+      dest = res.filePath;
+    }
+    const json = db.exportJsonArchive();
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, json, 'utf8');
+    return { canceled: false, filePath: dest };
+  });
+
+  ipcMain.handle('file:import-json-archive', async (_evt, sourcePath?: string) => {
+    const db = getDb();
+    let src = sourcePath;
+    if (!src) {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: 'Import Organization JSON Archive',
+        properties: ['openFile'],
+        filters: [{ name: 'HabitatTrack JSON Archive', extensions: ['json'] }],
+      });
+      if (res.canceled || !res.filePaths[0]) {
+        return { canceled: true };
+      }
+      src = res.filePaths[0];
+    }
+    const content = fs.readFileSync(src, 'utf8');
+    const summary = db.importJsonArchive(content);
+    return { canceled: false, filePath: src, ...summary };
+  });
+
+  ipcMain.handle(
+    'file:export-pdf',
+    async (
+      _evt,
+      defaultFilename: string,
+      options?: { landscape?: boolean; pageSize?: 'Letter' | 'A4'; noMargins?: boolean },
+      targetPath?: string
+    ) => {
+      if (!mainWindow || mainWindow.isDestroyed()) {
+        throw new Error('Main window unavailable');
+      }
+      let dest = targetPath;
+      if (!dest) {
+        const res = await dialog.showSaveDialog(mainWindow, {
+          title: 'Save Document / Report as PDF',
+          defaultPath: defaultFilename,
+          filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+        });
+        if (res.canceled || !res.filePath) {
+          return { canceled: true };
+        }
+        dest = res.filePath;
+      }
+      const pdfBuffer = await mainWindow.webContents.printToPDF({
+        printBackground: true,
+        landscape: Boolean(options?.landscape),
+        pageSize: options?.pageSize || 'Letter',
+        preferCSSPageSize: true,
+        margins: options?.noMargins
+          ? { top: 0, bottom: 0, left: 0, right: 0 }
+          : undefined,
+      });
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, pdfBuffer);
+      return { canceled: false, filePath: dest, byteLength: pdfBuffer.byteLength };
+    }
+  );
+
+  ipcMain.handle('file:print', async (_evt, options?: { noMargins?: boolean; landscape?: boolean }) => {
+    if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
+    mainWindow.webContents.print({
+      printBackground: true,
+      landscape: Boolean(options?.landscape),
+      margins: options?.noMargins
+        ? { marginType: 'none' }
+        : { marginType: 'default' },
+    });
+    return { ok: true };
+  });
+
+  // Organization Settings & Initial Onboarding
+  ipcMain.handle('org:get', () => getDb().getOrgSettings());
+  ipcMain.handle('org:update', (_e, s) => getDb().updateOrgSettings(s));
+  ipcMain.handle('org:init-new', (_e, settings, options) =>
+    getDb().initializeNewOrganization(settings, options)
+  );
+
+  // Funds
+  ipcMain.handle('funds:list', () => getDb().listFunds());
+  ipcMain.handle('funds:create', (_e, input) => getDb().createFund(input));
+  ipcMain.handle('funds:update', (_e, id, input) => getDb().updateFund(id, input));
+  ipcMain.handle('funds:delete', (_e, id) => getDb().deleteFund(id));
+
+  // Donors
+  ipcMain.handle('donors:list', (_e, filters) => getDb().listDonors(filters));
+  ipcMain.handle('donors:get', (_e, id) => getDb().getDonor(id));
+  ipcMain.handle('donors:create', (_e, input) => getDb().createDonor(input));
+  ipcMain.handle('donors:update', (_e, id, input) => getDb().updateDonor(id, input));
+  ipcMain.handle('donors:delete', (_e, id) => getDb().deleteDonor(id));
+
+  // Donations & Thank-You Tracking
+  ipcMain.handle('donations:list', (_e, filters) => getDb().listDonations(filters));
+  ipcMain.handle('donations:get', (_e, id) => getDb().getDonation(id));
+  ipcMain.handle('donations:create', (_e, input) => getDb().createDonation(input));
+  ipcMain.handle('donations:update', (_e, id, input) => getDb().updateDonation(id, input));
+  ipcMain.handle('donations:delete', (_e, id) => getDb().deleteDonation(id));
+  ipcMain.handle(
+    'donations:mark-thank-you',
+    (_e, donationIds, sentDate, method, sentBy) =>
+      getDb().markThankYouSent(donationIds, sentDate, method, sentBy)
+  );
+
+  // Grantors
+  ipcMain.handle('grantors:list', (_e, filters) => getDb().listGrantors(filters));
+  ipcMain.handle('grantors:get', (_e, id) => getDb().getGrantor(id));
+  ipcMain.handle('grantors:create', (_e, input) => getDb().createGrantor(input));
+  ipcMain.handle('grantors:update', (_e, id, input) => getDb().updateGrantor(id, input));
+  ipcMain.handle('grantors:delete', (_e, id) => getDb().deleteGrantor(id));
+
+  // Grants & Grant Applications
+  ipcMain.handle('grants:list', (_e, filters) => getDb().listGrantApplications(filters));
+  ipcMain.handle('grants:get', (_e, id) => getDb().getGrantApplication(id));
+  ipcMain.handle('grants:create', (_e, input) => getDb().createGrantApplication(input));
+  ipcMain.handle('grants:update', (_e, id, input) =>
+    getDb().updateGrantApplication(id, input)
+  );
+  ipcMain.handle('grants:delete', (_e, id) => getDb().deleteGrantApplication(id));
+
+  // Grant Payments / Disbursements
+  ipcMain.handle('grant-payments:list', (_e, grantId) =>
+    getDb().listGrantPayments(grantId)
+  );
+  ipcMain.handle('grant-payments:create', (_e, input) =>
+    getDb().createGrantPayment(input)
+  );
+  ipcMain.handle('grant-payments:delete', (_e, id) =>
+    getDb().deleteGrantPayment(id)
+  );
+
+  // Dashboard, Reports & Mailings
+  ipcMain.handle('analytics:dashboard', () => getDb().getDashboardSummary());
+  ipcMain.handle('reports:bundle', (_e, startDate, endDate, referenceYear) =>
+    getDb().getReportsBundle(startDate, endDate, referenceYear)
+  );
+  ipcMain.handle('reports:tax-statements', (_e, year, donorId) =>
+    getDb().getAnnualTaxStatements(year, donorId)
+  );
+  ipcMain.handle('mailings:recipients', (_e, options) =>
+    getDb().getMailingRecipients(options)
+  );
+}
+
+function createWindow(): void {
+  const iconCandidate = path.join(__dirname, '../../build/icon.png');
+  mainWindow = new BrowserWindow({
+    width: 1380,
+    height: 880,
+    minWidth: 1024,
+    minHeight: 680,
+    title: 'HabitatTrack — Non-Profit Donor & Grant Management',
+    icon: fs.existsSync(iconCandidate) ? iconCandidate : undefined,
+    backgroundColor: '#f8fafc',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  const menu = buildApplicationMenu(() => mainWindow);
+  Menu.setApplicationMenu(menu);
+
+  const devServerUrl = process.env.VITE_DEV_SERVER_URL;
+  if (devServerUrl) {
+    mainWindow.loadURL(devServerUrl);
+  } else {
+    const indexHtml = path.join(__dirname, '../../dist/index.html');
+    mainWindow.loadFile(indexHtml);
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+if (
+  process.platform === 'linux' &&
+  (process.env.HABITATTRACK_NO_SANDBOX === '1' ||
+    process.env.DONORTRACK_NO_SANDBOX === '1')
+) {
+  app.commandLine.appendSwitch('no-sandbox');
+}
+
+app.whenReady().then(() => {
+  database = initDatabase();
+  registerIpcHandlers();
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+app.on('before-quit', () => {
+  if (database) {
+    database.close();
+    database = null;
+  }
+});

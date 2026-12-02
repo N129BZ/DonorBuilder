@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-electron/
+release/
+coverage/
+test-results/
+playwright-report/
+#package-lock.json
+#tsconfig.electron.json
+#vite.config.ts
+*.log
+.DS_Store
