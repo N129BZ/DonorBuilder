@@ -84,7 +84,7 @@ export const WelcomeOnboardingView: React.FC<{
                 Empty Database Ready • 0 Donors • 0 Donations • 0 Grants
               </div>
               <h1 className="text-2xl font-bold tracking-tight">
-                Welcome to HabitatTrack
+                Welcome to Habitat-Track
               </h1>
               <p className="text-sm text-slate-300 mt-0.5">
                 Your local database is completely empty. Import existing records below or initialize a clean workspace for your organization.
@@ -237,7 +237,7 @@ export const WelcomeOnboardingView: React.FC<{
         {/* Optional Demo Footer */}
         <div className="flex flex-wrap items-center justify-between gap-3 bg-white/80 rounded-xl border border-slate-200 px-5 py-3 text-xs text-slate-500">
           <span>
-            Evaluating HabitatTrack before entering real non-profit records? You can load a sample organization and zero it out anytime from <strong>Administration → Admin Console</strong>.
+            Evaluating Habitat-Track before entering real non-profit records? You can load a sample organization and zero it out anytime from <strong>Administration → Admin Console</strong>.
           </span>
           <button
             type="button"

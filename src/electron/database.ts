@@ -1717,8 +1717,8 @@ export class DonorDatabase {
          ORDER BY lifetime_total DESC`
       )
       .all(String(priorYear), String(currentYear), String(currentYear)) as Array<
-      Record<string, unknown>
-    >;
+        Record<string, unknown>
+      >;
 
     const mapRetention = (r: Record<string, unknown>): DonorRetentionRecord => ({
       id: Number(r.id),
@@ -1996,14 +1996,14 @@ export class DonorDatabase {
     if (!fs.existsSync(sourcePath)) {
       throw new Error(`Backup file not found: ${sourcePath}`);
     }
-    // Validate that sourcePath is a valid SQLite HabitatTrack database
+    // Validate that sourcePath is a valid SQLite Habitat-Track database
     const checkDb = new DatabaseSync(sourcePath, { open: true });
     try {
       const tbl = checkDb
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='donors'")
         .get() as { name?: string } | undefined;
       if (!tbl?.name) {
-        throw new Error('Selected file is not a valid HabitatTrack database.');
+        throw new Error('Selected file is not a valid Habitat-Track database.');
       }
     } finally {
       checkDb.close();
@@ -2200,8 +2200,8 @@ export class DonorDatabase {
         const allDonors = this.listDonors({ status: 'All' });
         let matchedDonor = parsedDonor.email
           ? allDonors.find(
-              (d) => d.email.toLowerCase() === parsedDonor.email.toLowerCase()
-            )
+            (d) => d.email.toLowerCase() === parsedDonor.email.toLowerCase()
+          )
           : undefined;
         if (!matchedDonor) {
           const targetDisplay = computeDonorDisplayName(parsedDonor);
@@ -2250,8 +2250,8 @@ export class DonorDatabase {
           tyRaw === 'sent' || tyRaw === 'yes' || tyRaw === 'true'
             ? 'Sent'
             : tyRaw === 'not required'
-            ? 'Not Required'
-            : 'Pending';
+              ? 'Not Required'
+              : 'Pending';
 
         this.createDonation({
           donor_id: matchedDonor.id,
@@ -2440,7 +2440,7 @@ export class DonorDatabase {
 
   public exportJsonArchive(): string {
     const payload = {
-      format: 'habitattrack-archive-v1',
+      format: 'habitat-track-archive-v1',
       exportedAt: new Date().toISOString(),
       orgSettings: this.getOrgSettings(),
       funds: this.listFunds(),

@@ -33,7 +33,7 @@ export const ImportOptionsGrid: React.FC<{
     let filename = '';
     let csv = '';
     if (kind === 'donors') {
-      filename = 'HabitatTrack-Donors-Template.csv';
+      filename = 'Habitat-Track-Donors-Template.csv';
       csv = toCsvString(
         [
           'donor_type',
@@ -75,7 +75,7 @@ export const ImportOptionsGrid: React.FC<{
         ]
       );
     } else if (kind === 'donations') {
-      filename = 'HabitatTrack-Donations-Template.csv';
+      filename = 'Habitat-Track-Donations-Template.csv';
       csv = toCsvString(
         [
           'first_name',
@@ -107,7 +107,7 @@ export const ImportOptionsGrid: React.FC<{
         ]
       );
     } else {
-      filename = 'HabitatTrack-Grants-Template.csv';
+      filename = 'Habitat-Track-Grants-Template.csv';
       csv = toCsvString(
         [
           'grantor_name',
@@ -254,7 +254,7 @@ export const ImportOptionsGrid: React.FC<{
               Full Organization Archive / Backup
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Import a complete HabitatTrack `.json` archive{allowSqliteRestore ? ' or open an existing `.sqlite` database file' : ''}.
+              Import a complete Habitat-Track `.json` archive{allowSqliteRestore ? ' or open an existing `.sqlite` database file' : ''}.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

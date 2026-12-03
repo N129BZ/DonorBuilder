@@ -131,19 +131,19 @@ export const MailingLabelsView: React.FC<{
   const [showGuidesOnScreen, setShowGuidesOnScreen] = useState(true);
   const [fontSizePt, setFontSizePt] = useState<number>(() => {
     const saved = Number(
-      localStorage.getItem('habitattrack_label_font_pt') ||
-        localStorage.getItem('donortrack_label_font_pt')
+      localStorage.getItem('habitat-track_label_font_pt') ||
+      localStorage.getItem('donortrack_label_font_pt')
     );
     return saved >= 6 && saved <= 20 ? saved : 9.5;
   });
   const [wrapLongLines, setWrapLongLines] = useState<boolean>(() => {
     return (
-      localStorage.getItem('habitattrack_label_wrap') === '1' ||
+      localStorage.getItem('habitat-track_label_wrap') === '1' ||
       localStorage.getItem('donortrack_label_wrap') === '1'
     );
   });
   const [boldFirstLine, setBoldFirstLine] = useState<boolean>(() => {
-    const saved = localStorage.getItem('habitattrack_label_bold_line1');
+    const saved = localStorage.getItem('habitat-track_label_bold_line1');
     return saved === null ? true : saved === '1';
   });
 
@@ -156,14 +156,14 @@ export const MailingLabelsView: React.FC<{
 
   const loadCalibration = (id: LabelPresetId): PositionCalibration => {
     try {
-      const raw = localStorage.getItem(`habitattrack_label_pos_${id}`);
+      const raw = localStorage.getItem(`habitat-track_label_pos_${id}`);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PositionCalibration>;
         return {
           verticalAlign:
             parsed.verticalAlign === 'top' ||
-            parsed.verticalAlign === 'center' ||
-            parsed.verticalAlign === 'bottom'
+              parsed.verticalAlign === 'center' ||
+              parsed.verticalAlign === 'bottom'
               ? parsed.verticalAlign
               : 'center',
           verticalOffsetIn:
@@ -172,7 +172,7 @@ export const MailingLabelsView: React.FC<{
               : 0,
           horizontalOffsetIn:
             typeof parsed.horizontalOffsetIn === 'number' &&
-            !isNaN(parsed.horizontalOffsetIn)
+              !isNaN(parsed.horizontalOffsetIn)
               ? parsed.horizontalOffsetIn
               : 0,
         };
@@ -206,7 +206,7 @@ export const MailingLabelsView: React.FC<{
             ? clampOffset(patch.horizontalOffsetIn)
             : prev.horizontalOffsetIn,
       };
-      localStorage.setItem(`habitattrack_label_pos_${presetId}`, JSON.stringify(next));
+      localStorage.setItem(`habitat-track_label_pos_${presetId}`, JSON.stringify(next));
       return next;
     });
   };
@@ -214,7 +214,7 @@ export const MailingLabelsView: React.FC<{
   const updateFontSize = (nextPt: number) => {
     const clamped = Math.round(Math.min(18, Math.max(6, nextPt)) * 2) / 2;
     setFontSizePt(clamped);
-    localStorage.setItem('habitattrack_label_font_pt', String(clamped));
+    localStorage.setItem('habitat-track_label_font_pt', String(clamped));
   };
 
   const [recipients, setRecipients] = useState<MailingRecipient[]>([]);
@@ -310,8 +310,8 @@ export const MailingLabelsView: React.FC<{
     calibration.verticalAlign === 'top'
       ? 'justify-start pt-2'
       : calibration.verticalAlign === 'bottom'
-      ? 'justify-end pb-2'
-      : 'justify-center py-1';
+        ? 'justify-end pb-2'
+        : 'justify-center py-1';
 
   return (
     <div className="space-y-6 print:space-y-0">
@@ -532,21 +532,21 @@ export const MailingLabelsView: React.FC<{
             {(calibration.verticalAlign !== 'center' ||
               calibration.verticalOffsetIn !== 0 ||
               calibration.horizontalOffsetIn !== 0) && (
-              <button
-                type="button"
-                onClick={() =>
-                  updateCalibration({
-                    verticalAlign: 'center',
-                    verticalOffsetIn: 0,
-                    horizontalOffsetIn: 0,
-                  })
-                }
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-2.5 py-1 rounded-lg"
-              >
-                <RotateCcw className="w-3 h-3" />
-                Reset Position
-              </button>
-            )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateCalibration({
+                      verticalAlign: 'center',
+                      verticalOffsetIn: 0,
+                      horizontalOffsetIn: 0,
+                    })
+                  }
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-300 px-2.5 py-1 rounded-lg"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Reset Position
+                </button>
+              )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -578,8 +578,8 @@ export const MailingLabelsView: React.FC<{
                   {calibration.verticalOffsetIn === 0
                     ? '• 0.00"'
                     : calibration.verticalOffsetIn < 0
-                    ? `• ${Math.abs(calibration.verticalOffsetIn).toFixed(2)}" Higher`
-                    : `• ${calibration.verticalOffsetIn.toFixed(2)}" Lower`}
+                      ? `• ${Math.abs(calibration.verticalOffsetIn).toFixed(2)}" Higher`
+                      : `• ${calibration.verticalOffsetIn.toFixed(2)}" Lower`}
                 </span>
               </label>
               <div className="flex items-center gap-1.5">
@@ -635,8 +635,8 @@ export const MailingLabelsView: React.FC<{
                   {calibration.horizontalOffsetIn === 0
                     ? '• 0.00"'
                     : calibration.horizontalOffsetIn < 0
-                    ? `• ${Math.abs(calibration.horizontalOffsetIn).toFixed(2)}" Left`
-                    : `• ${calibration.horizontalOffsetIn.toFixed(2)}" Right`}
+                      ? `• ${Math.abs(calibration.horizontalOffsetIn).toFixed(2)}" Left`
+                      : `• ${calibration.horizontalOffsetIn.toFixed(2)}" Right`}
                 </span>
               </label>
               <div className="flex items-center gap-1.5">
@@ -724,7 +724,7 @@ export const MailingLabelsView: React.FC<{
               onChange={(e) => {
                 setBoldFirstLine(e.target.checked);
                 localStorage.setItem(
-                  'habitattrack_label_bold_line1',
+                  'habitat-track_label_bold_line1',
                   e.target.checked ? '1' : '0'
                 );
               }}
@@ -738,7 +738,7 @@ export const MailingLabelsView: React.FC<{
               checked={wrapLongLines}
               onChange={(e) => {
                 setWrapLongLines(e.target.checked);
-                localStorage.setItem('habitattrack_label_wrap', e.target.checked ? '1' : '0');
+                localStorage.setItem('habitat-track_label_wrap', e.target.checked ? '1' : '0');
               }}
               className="rounded border-slate-300 text-emerald-600"
             />
@@ -769,11 +769,10 @@ export const MailingLabelsView: React.FC<{
                     key={r.key}
                     type="button"
                     onClick={() => toggleRecipient(r.key)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition ${
-                      included
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition ${included
                         ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-medium'
                         : 'bg-slate-50 border-slate-200 text-slate-400 line-through'
-                    }`}
+                      }`}
                   >
                     {included ? (
                       <CheckSquare className="w-3.5 h-3.5 text-emerald-600" />
@@ -807,9 +806,8 @@ export const MailingLabelsView: React.FC<{
                   boxSizing: 'border-box',
                   padding: `${preset.pagePadTopIn}in ${preset.pagePadSideIn}in`,
                 }}
-                className={`bg-white mx-auto relative flex flex-col justify-between text-slate-900 shadow-md border border-slate-300 print:shadow-none print:border-0 ${
-                  sheetIdx < sheets.length - 1 ? 'print-page-break' : ''
-                }`}
+                className={`bg-white mx-auto relative flex flex-col justify-between text-slate-900 shadow-md border border-slate-300 print:shadow-none print:border-0 ${sheetIdx < sheets.length - 1 ? 'print-page-break' : ''
+                  }`}
               >
                 <div
                   style={{
@@ -836,7 +834,7 @@ export const MailingLabelsView: React.FC<{
                       lineHeight: 1.28,
                       transform:
                         calibration.horizontalOffsetIn !== 0 ||
-                        calibration.verticalOffsetIn !== 0
+                          calibration.verticalOffsetIn !== 0
                           ? `translate(${calibration.horizontalOffsetIn}in, ${calibration.verticalOffsetIn}in)`
                           : undefined,
                     }}
@@ -875,9 +873,8 @@ export const MailingLabelsView: React.FC<{
                   paddingLeft: `${preset.pagePadSideIn}in`,
                   paddingRight: `${preset.pagePadSideIn}in`,
                 }}
-                className={`bg-white mx-auto shadow-md border border-slate-300 print:shadow-none print:border-0 ${
-                  sheetIdx < sheets.length - 1 ? 'print-page-break' : ''
-                }`}
+                className={`bg-white mx-auto shadow-md border border-slate-300 print:shadow-none print:border-0 ${sheetIdx < sheets.length - 1 ? 'print-page-break' : ''
+                  }`}
               >
                 <div
                   style={{
@@ -897,11 +894,10 @@ export const MailingLabelsView: React.FC<{
                           height: `${preset.heightIn}in`,
                           boxSizing: 'border-box',
                         }}
-                        className={`px-3 flex flex-col ${alignJustifyClass} overflow-x-hidden text-slate-900 ${
-                          showGuidesOnScreen
+                        className={`px-3 flex flex-col ${alignJustifyClass} overflow-x-hidden text-slate-900 ${showGuidesOnScreen
                             ? 'border border-dashed border-slate-200 print:border-transparent'
                             : ''
-                        }`}
+                          }`}
                       >
                         {rec && (
                           <div
@@ -909,7 +905,7 @@ export const MailingLabelsView: React.FC<{
                             style={{
                               transform:
                                 calibration.horizontalOffsetIn !== 0 ||
-                                calibration.verticalOffsetIn !== 0
+                                  calibration.verticalOffsetIn !== 0
                                   ? `translate(${calibration.horizontalOffsetIn}in, ${calibration.verticalOffsetIn}in)`
                                   : undefined,
                             }}
@@ -936,9 +932,8 @@ export const MailingLabelsView: React.FC<{
                               <div
                                 data-testid="avery-label-line1"
                                 style={{ fontWeight: boldFirstLine ? 700 : 400 }}
-                                className={`${boldFirstLine ? 'font-bold' : 'font-normal'} ${
-                                  wrapLongLines ? 'break-words' : 'truncate'
-                                }`}
+                                className={`${boldFirstLine ? 'font-bold' : 'font-normal'} ${wrapLongLines ? 'break-words' : 'truncate'
+                                  }`}
                               >
                                 {rec.recipientLine1}
                               </div>

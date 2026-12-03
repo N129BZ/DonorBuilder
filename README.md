@@ -1,8 +1,8 @@
-# HabitatTrack — Non-Profit Donor, Donation & Grant Management System
+# Habitat-Track — Non-Profit Donor, Donation & Grant Management System
 
-**HabitatTrack** is a self-contained, cross-platform desktop application for non-profit organizations to manage **donors**, **donations**, **thank-you letters & IRS 501(c)(3) tax receipts**, **grantors**, **grant applications & grants received**, **financial/retention reports**, and **Avery mailing labels & #10 envelopes**.
+**Habitat-Track** is a self-contained, cross-platform desktop application for non-profit organizations to manage **donors**, **donations**, **thank-you letters & IRS 501(c)(3) tax receipts**, **grantors**, **grant applications & grants received**, **financial/retention reports**, and **Avery mailing labels & #10 envelopes**.
 
-Built on **Electron + React + TypeScript + Node built-in SQLite (`node:sqlite`)**, HabitatTrack bundles its own embedded Chromium GUI and database engine — zero dependency on the user's default web browser, external database servers, or internet connectivity, and installable natively on both **Linux** and **Windows**.
+Built on **Electron + React + TypeScript + Node built-in SQLite (`node:sqlite`)**, Habitat-Track bundles its own embedded Chromium GUI and database engine — zero dependency on the user's default web browser, external database servers, or internet connectivity, and installable natively on both **Linux** and **Windows**.
 
 ---
 
@@ -30,7 +30,7 @@ Built on **Electron + React + TypeScript + Node built-in SQLite (`node:sqlite`)*
    - **Mailing Labels & Envelopes Studio**: Inch-accurate zero-margin templates for **Avery 5160 / 8160** (30/sheet), **Avery 5161** (20/sheet), **Avery 5162** (14/sheet), **Avery 5163** (10/sheet with optional return address), and **#10 Business Envelopes**, featuring adjustable **Label Font Size (`6 pt – 18 pt`)**, **Vertical Alignment (`Top / Middle / Bottom`)**, fine **Up/Down & Left/Right Offset Calibration** (saved per label template), selectable **Bold First Line** toggle, optional line wrapping, partial-sheet label skipping, Print, PDF export, and CSV mailing list export.
 
 5. **Empty-Database Import Onboarding & Strictly Admin-Protected Zero-Out**
-   - Opening HabitatTrack on a fresh database (or after an Admin reset) launches directly into the **Empty-Database Welcome & Import Screen** — allowing immediate import of **Donors CSV** (supports flexible headers including `COMPANY NAME, CONTACT, ADDRESS, CITY, STATE, ZIP`, `first_name, last_name`, couples/households, trusts, and businesses), **Donations CSV**, **Grantors & Grants CSV**, **Full JSON Archives (`.json`)**, or **SQLite Backups (`.sqlite`)**, or initializing a clean empty workspace.
+   - Opening Habitat-Track on a fresh database (or after an Admin reset) launches directly into the **Empty-Database Welcome & Import Screen** — allowing immediate import of **Donors CSV** (supports flexible headers including `COMPANY NAME, CONTACT, ADDRESS, CITY, STATE, ZIP`, `first_name, last_name`, couples/households, trusts, and businesses), **Donations CSV**, **Grantors & Grants CSV**, **Full JSON Archives (`.json`)**, or **SQLite Backups (`.sqlite`)**, or initializing a clean empty workspace.
    - Destructive database actions — including **Zero Out Application for a New Organization** and overwriting an active database — are isolated inside **Administration → Admin Console (`Ctrl+Shift+A`)** and protected by an **Administrator Password** (initial default: `admin`, changeable anytime inside Admin Console) plus typed `ZERO OUT` confirmation.
 
 ---
@@ -76,23 +76,23 @@ npm run dist:win
 ### Installing on Linux
 - **Debian / Ubuntu / Mint (`.deb`)**:
   ```bash
-  sudo apt install ./release/habitattrack_1.0.0_amd64.deb
+  sudo apt install ./release/habitat-track_1.0.0_amd64.deb
   ```
 - **Universal Linux (`.AppImage`)**:
   ```bash
-  chmod +x ./release/HabitatTrack-1.0.0.AppImage
-  ./release/HabitatTrack-1.0.0.AppImage
+  chmod +x ./release/Habitat-Track-1.0.0.AppImage
+  ./release/Habitat-Track-1.0.0.AppImage
   ```
 
 ### Installing on Windows
-- **Setup Wizard (`HabitatTrack Setup 1.0.0.exe`)**: Double-click to run the Windows NSIS installer (creates Desktop & Start Menu shortcuts and uninstaller).
-- **Single-File Portable (`HabitatTrack 1.0.0.exe`)**: Run directly on Windows 10/11 without administrator installation.
-- **Portable Archive (`HabitatTrack-1.0.0-win.zip`)**: Extract anywhere and launch `HabitatTrack.exe`.
+- **Setup Wizard (`Habitat-Track Setup 1.0.0.exe`)**: Double-click to run the Windows NSIS installer (creates Desktop & Start Menu shortcuts and uninstaller).
+- **Single-File Portable (`Habitat-Track 1.0.0.exe`)**: Run directly on Windows 10/11 without administrator installation.
+- **Portable Archive (`Habitat-Track-1.0.0-win.zip`)**: Extract anywhere and launch `Habitat-Track.exe`.
 
 ---
 
 ## Local Data Location
 
-HabitatTrack stores its SQLite database locally in your OS user profile:
-- **Linux**: `~/.config/HabitatTrack/habitattrack.sqlite`
-- **Windows**: `%APPDATA%\HabitatTrack\habitattrack.sqlite`
+Habitat-Track stores its SQLite database locally in your OS user profile:
+- **Linux**: `~/.config/Habitat-Track/habitat-track.sqlite`
+- **Windows**: `%APPDATA%\Habitat-Track\habitat-track.sqlite`

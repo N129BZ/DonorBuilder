@@ -83,7 +83,7 @@ export const ReportsView: React.FC<{
 
   const handleExportActiveCsv = async () => {
     if (!bundle) return;
-    let filename = `HabitatTrack-Report-${activeTab}.csv`;
+    let filename = `Habitat-Track-Report-${activeTab}.csv`;
     let csv = '';
 
     if (activeTab === 'financial') {
@@ -244,7 +244,7 @@ export const ReportsView: React.FC<{
           </button>
           <button
             type="button"
-            onClick={() => onExportPdf(`HabitatTrack-Report-${activeTab}.pdf`)}
+            onClick={() => onExportPdf(`Habitat-Track-Report-${activeTab}.pdf`)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
           >
             <FileDown className="w-4 h-4" />

@@ -6,12 +6,12 @@ import path from 'node:path';
 const ARTIFACT_SHOTS_DIR =
   process.env.HABITATTRACK_SCREENSHOT_DIR ||
   process.env.DONORTRACK_SCREENSHOT_DIR ||
-  path.join(os.tmpdir(), 'habitattrack-e2e-screenshots');
+  path.join(os.tmpdir(), 'habitat-track-e2e-screenshots');
 
 test('Empty-database import onboarding, Admin-protected zero-out, and full GUI workflow', async () => {
   fs.mkdirSync(ARTIFACT_SHOTS_DIR, { recursive: true });
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'habitattrack-e2e-'));
-  const dbPath = path.join(tmpDir, 'e2e-habitattrack.sqlite');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'habitat-track-e2e-'));
+  const dbPath = path.join(tmpDir, 'e2e-habitat-track.sqlite');
 
   const cleanEnv = { ...process.env };
   delete cleanEnv.ELECTRON_RUN_AS_NODE;
@@ -40,7 +40,7 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
 
     // 2. Brand-new database opens 100% EMPTY at Welcome & Import Screen!
     await expect(
-      page.getByRole('heading', { name: 'Welcome to HabitatTrack' })
+      page.getByRole('heading', { name: 'Welcome to Habitat-Track' })
     ).toBeVisible();
     await expect(
       page.getByText(/Empty Database Ready • 0 Donors • 0 Donations • 0 Grants/i)
@@ -152,7 +152,7 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
       .click();
 
     await expect(
-      page.getByRole('heading', { name: 'Welcome to HabitatTrack' })
+      page.getByRole('heading', { name: 'Welcome to Habitat-Track' })
     ).toBeVisible();
     await expect(
       page.getByText(/Empty Database Ready • 0 Donors • 0 Donations • 0 Grants/i)

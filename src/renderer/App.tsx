@@ -161,7 +161,7 @@ export const App: React.FC = () => {
       setGrantPayments(grantPaymentsData);
       setInitialLoaded(true);
     } catch (err) {
-      console.error('HabitatTrack refreshAll error:', err);
+      console.error('Habitat-Track refreshAll error:', err);
       notify('error', `Failed to load data: ${(err as Error).message}`);
       setInitialLoaded(true);
     }
@@ -225,7 +225,7 @@ export const App: React.FC = () => {
         d.last_donation_date,
       ])
     );
-    const res = await api.saveCsvFile('HabitatTrack-Donors.csv', csv);
+    const res = await api.saveCsvFile('Habitat-Track-Donors.csv', csv);
     if (!res.canceled && res.filePath) {
       notify('success', `Exported ${donors.length} donors to ${res.filePath}`);
     }
@@ -264,7 +264,7 @@ export const App: React.FC = () => {
         dn.thank_you_method,
       ])
     );
-    const res = await api.saveCsvFile('HabitatTrack-Donations.csv', csv);
+    const res = await api.saveCsvFile('Habitat-Track-Donations.csv', csv);
     if (!res.canceled && res.filePath) {
       notify('success', `Exported ${donations.length} donations to ${res.filePath}`);
     }
@@ -301,7 +301,7 @@ export const App: React.FC = () => {
         g.next_report_due_date,
       ])
     );
-    const res = await api.saveCsvFile('HabitatTrack-Grants.csv', csv);
+    const res = await api.saveCsvFile('Habitat-Track-Grants.csv', csv);
     if (!res.canceled && res.filePath) {
       notify('success', `Exported ${grants.length} grant records to ${res.filePath}`);
     }
@@ -416,7 +416,7 @@ export const App: React.FC = () => {
 
   const handleExportPdf = useCallback(
     async (
-      filename = `HabitatTrack-${view}.pdf`,
+      filename = `Habitat-Track-${view}.pdf`,
       options?: { landscape?: boolean; noMargins?: boolean }
     ) => {
       try {
@@ -610,7 +610,7 @@ export const App: React.FC = () => {
   if (!initialLoaded) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
-        Opening HabitatTrack database...
+        Opening Habitat-Track database...
       </div>
     );
   }
@@ -765,7 +765,7 @@ export const App: React.FC = () => {
           </div>
           <div className="min-w-0">
             <div className="font-bold text-white text-sm tracking-tight truncate">
-              HabitatTrack
+              Habitat-Track
             </div>
             <div className="text-[11px] text-emerald-400 font-medium truncate">
               Non-Profit CRM &amp; Grants
@@ -1272,14 +1272,14 @@ export const App: React.FC = () => {
       {/* About & Shortcuts Modal */}
       <Modal
         open={aboutOpen}
-        title="About HabitatTrack — Non-Profit Donor & Grant Management"
+        title="About Habitat-Track — Non-Profit Donor & Grant Management"
         subtitle="Self-contained desktop software for Linux and Windows"
         maxWidthClass="max-w-lg"
         onClose={() => setAboutOpen(false)}
       >
         <div className="space-y-4 text-xs text-slate-600 leading-relaxed">
           <p>
-            <strong>HabitatTrack</strong> provides 100% offline, self-contained stewardship tracking
+            <strong>Habitat-Track</strong> provides 100% offline, self-contained stewardship tracking
             for non-profit organizations — powered by an embedded Chromium GUI and built-in SQLite
             database with zero reliance on external web browsers or cloud servers.
           </p>

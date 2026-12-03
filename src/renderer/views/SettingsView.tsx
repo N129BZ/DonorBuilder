@@ -282,7 +282,7 @@ export const SettingsView: React.FC<{
             </div>
             <div>
               <span className="font-semibold text-slate-800">Self-Contained Runtime:</span>{' '}
-              HabitatTrack v{appInfo.version} • Electron {appInfo.electronVersion} • Chromium{' '}
+              Habitat-Track v{appInfo.version} • Electron {appInfo.electronVersion} • Chromium{' '}
               {appInfo.chromeVersion} • Node {appInfo.nodeVersion} ({appInfo.platform}/
               {appInfo.arch})
             </div>

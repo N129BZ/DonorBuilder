@@ -16,7 +16,7 @@ function resolveDatabasePath(): string {
     return process.env.DONORTRACK_DB_PATH;
   }
   const userDataDir = app.getPath('userData');
-  const targetDbPath = path.join(userDataDir, 'habitattrack.sqlite');
+  const targetDbPath = path.join(userDataDir, 'habitat-track.sqlite');
   if (!fs.existsSync(targetDbPath)) {
     const parentConfigDir = path.dirname(userDataDir);
     for (const legacyDir of ['DonorTrack', 'donortrack']) {
@@ -58,7 +58,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('app:info', () => {
     const db = getDb();
     return {
-      name: 'HabitatTrack',
+      name: 'Habitat-Track',
       version: app.getVersion(),
       platform: process.platform,
       arch: process.arch,
@@ -104,8 +104,8 @@ function registerIpcHandlers(): void {
     if (!dest) {
       const today = new Date().toISOString().slice(0, 10);
       const res = await dialog.showSaveDialog(mainWindow!, {
-        title: 'Backup HabitatTrack Database',
-        defaultPath: `habitattrack-backup-${today}.sqlite`,
+        title: 'Backup Habitat-Track Database',
+        defaultPath: `habitat-track-backup-${today}.sqlite`,
         filters: [{ name: 'SQLite Database', extensions: ['sqlite', 'db'] }],
       });
       if (res.canceled || !res.filePath) {
@@ -134,7 +134,7 @@ function registerIpcHandlers(): void {
       let src = sourcePath;
       if (!src) {
         const res = await dialog.showOpenDialog(mainWindow!, {
-          title: 'Import / Restore HabitatTrack SQLite Database (.sqlite, .db)',
+          title: 'Import / Restore Habitat-Track SQLite Database (.sqlite, .db)',
           properties: ['openFile'],
           filters: [{ name: 'SQLite Database', extensions: ['sqlite', 'db'] }],
         });
@@ -261,8 +261,8 @@ function registerIpcHandlers(): void {
       const today = new Date().toISOString().slice(0, 10);
       const res = await dialog.showSaveDialog(mainWindow!, {
         title: 'Export Full Organization JSON Archive',
-        defaultPath: `habitattrack-archive-${today}.json`,
-        filters: [{ name: 'HabitatTrack JSON Archive', extensions: ['json'] }],
+        defaultPath: `habitat-track-archive-${today}.json`,
+        filters: [{ name: 'Habitat-Track JSON Archive', extensions: ['json'] }],
       });
       if (res.canceled || !res.filePath) {
         return { canceled: true };
@@ -282,7 +282,7 @@ function registerIpcHandlers(): void {
       const res = await dialog.showOpenDialog(mainWindow!, {
         title: 'Import Organization JSON Archive',
         properties: ['openFile'],
-        filters: [{ name: 'HabitatTrack JSON Archive', extensions: ['json'] }],
+        filters: [{ name: 'Habitat-Track JSON Archive', extensions: ['json'] }],
       });
       if (res.canceled || !res.filePaths[0]) {
         return { canceled: true };
@@ -423,7 +423,7 @@ function createWindow(): void {
     height: 880,
     minWidth: 1024,
     minHeight: 680,
-    title: 'HabitatTrack — Non-Profit Donor & Grant Management',
+    title: 'Habitat-Track — Non-Profit Donor & Grant Management',
     icon: fs.existsSync(iconCandidate) ? iconCandidate : undefined,
     backgroundColor: '#f8fafc',
     webPreferences: {

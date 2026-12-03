@@ -1,13 +1,13 @@
 {
-  "name": "habitattrack",
-  "productName": "HabitatTrack",
+  "name": "habitat-track",
+  "productName": "Habitat-Track",
   "version": "1.0.0",
   "description": "Self-contained Non-Profit Donor, Donation, Grantor, Grant & Mailing Management System",
-  "homepage": "https://habitattrack.org",
-  "desktopName": "habitattrack.desktop",
+  "homepage": "https://habitat-track.org",
+  "desktopName": "habitat-track.desktop",
   "author": {
-    "name": "HabitatTrack Non-Profit Software",
-    "email": "support@habitattrack.org"
+    "name": "Habitat-Track Non-Profit Software",
+    "email": "support@habitat-track.org"
   },
   "license": "MIT",
   "main": "dist-electron/electron/main.js",
@@ -48,9 +48,9 @@
     "wait-on": "^8.0.3"
   },
   "build": {
-    "appId": "org.habitattrack.desktop",
-    "productName": "HabitatTrack",
-    "copyright": "Copyright © 2026 HabitatTrack Non-Profit Systems",
+    "appId": "org.habitat-track.desktop",
+    "productName": "Habitat-Track",
+    "copyright": "Copyright © 2026 Habitat-Track Non-Profit Systems",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -80,10 +80,10 @@
           ]
         }
       ],
-      "maintainer": "HabitatTrack <support@habitattrack.org>",
+      "maintainer": "Habitat-Track <support@habitat-track.org>",
       "desktop": {
         "entry": {
-          "StartupWMClass": "habitattrack",
+          "StartupWMClass": "habitat-track",
           "Keywords": "habitat;donor;nonprofit;charity;grants;donations;crm;labels;"
         }
       }
@@ -118,7 +118,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "HabitatTrack"
+      "shortcutName": "Habitat-Track"
     }
   },
   "allowScripts": {

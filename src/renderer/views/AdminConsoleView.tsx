@@ -240,7 +240,7 @@ export const AdminConsoleView: React.FC<{
                 Zero Out Application for a New Organization
               </h2>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Permanently erases <strong>all donors, donations, thank-you records, grantors, grant applications, grant payments, funds, receipt number counters, and organization identity settings</strong>, compacts the SQLite file (`VACUUM`), and immediately re-opens HabitatTrack at the <strong>Empty-Database Welcome &amp; Import Screen</strong>.
+                Permanently erases <strong>all donors, donations, thank-you records, grantors, grant applications, grant payments, funds, receipt number counters, and organization identity settings</strong>, compacts the SQLite file (`VACUUM`), and immediately re-opens Habitat-Track at the <strong>Empty-Database Welcome &amp; Import Screen</strong>.
               </p>
             </div>
           </div>

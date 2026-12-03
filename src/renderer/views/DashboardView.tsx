@@ -97,7 +97,7 @@ export const DashboardView: React.FC<{
               Empty Database Ready — Import Your Existing Records or Start Entering Gifts
             </p>
             <p className="text-xs text-emerald-800 mt-0.5">
-              Bring in Donors CSV, Donations CSV, Grantors/Grants CSV, or a full HabitatTrack JSON archive anytime.
+              Bring in Donors CSV, Donations CSV, Grantors/Grants CSV, or a full Habitat-Track JSON archive anytime.
             </p>
           </div>
           <button
