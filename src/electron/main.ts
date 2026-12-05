@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import { DonorDatabase } from './database';
 import { seedDemoData } from './seed';
 import { buildApplicationMenu, type MenuZoomControls } from './menu';
+import { parseCsvWithHeaders } from '../shared/formatters';
+import type { CsvImportTarget } from '../shared/types';
 
 let mainWindow: BrowserWindow | null = null;
 let database: DonorDatabase | null = null;
@@ -159,6 +161,14 @@ function registerIpcHandlers(): void {
       return { ok: true, status, counts: getDb().getRecordCounts() };
     }
   );
+  ipcMain.handle('admin:zero-out-donors', (_e, adminPassphrase: string) => {
+    const res = getDb().zeroOutDonorData(adminPassphrase);
+    return { ok: true, ...res };
+  });
+  ipcMain.handle('admin:zero-out-community', (_e, adminPassphrase: string) => {
+    const res = getDb().zeroOutCommunityData(adminPassphrase);
+    return { ok: true, ...res };
+  });
 
   // Backup & Restore (overwriting a non-empty database requires Admin passphrase)
   ipcMain.handle('db:backup', async (_evt, targetPath?: string) => {
@@ -333,8 +343,57 @@ function registerIpcHandlers(): void {
     }
     const content = fs.readFileSync(src, 'utf8');
     const summary = db.importCommunityContactsCsv(content);
+    notifyDbChanged();
     return { canceled: false, filePath: src, ...summary };
   });
+
+  ipcMain.handle('file:preview-csv', async (_evt, sourcePath?: string) => {
+    let src = sourcePath;
+    if (!src) {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: 'Select CSV File to Map & Import',
+        properties: ['openFile'],
+        filters: [{ name: 'CSV & Delimited Files', extensions: ['csv', 'txt', 'tsv'] }],
+      });
+      if (res.canceled || !res.filePaths[0]) {
+        return {
+          canceled: true,
+          rawHeaders: [],
+          normalizedHeaders: [],
+          sampleRows: [],
+          totalRows: 0,
+        };
+      }
+      src = res.filePaths[0];
+    }
+    const content = fs.readFileSync(src, 'utf8');
+    const parsed = parseCsvWithHeaders(content);
+    return {
+      canceled: false,
+      filePath: src,
+      fileName: path.basename(src),
+      rawHeaders: parsed.rawHeaders,
+      normalizedHeaders: parsed.normalizedHeaders,
+      sampleRows: parsed.rows.slice(0, 15),
+      totalRows: parsed.rows.length,
+    };
+  });
+
+  ipcMain.handle(
+    'file:import-mapped-csv',
+    async (
+      _evt,
+      target: CsvImportTarget,
+      sourcePath: string,
+      columnMapping: Record<string, string>
+    ) => {
+      const db = getDb();
+      const content = fs.readFileSync(sourcePath, 'utf8');
+      const summary = db.importMappedCsv(target, content, columnMapping);
+      notifyDbChanged();
+      return { canceled: false, filePath: sourcePath, ...summary };
+    }
+  );
 
   ipcMain.handle('file:export-json-archive', async (_evt, targetPath?: string) => {
     const db = getDb();

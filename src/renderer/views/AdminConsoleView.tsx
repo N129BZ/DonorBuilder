@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ShieldAlert,
   Lock,
@@ -14,11 +14,13 @@ import {
   EyeOff,
   Upload,
   Download,
+  Trash2,
+  FileSpreadsheet,
 } from 'lucide-react';
 import type { AdminStatus } from '../../shared/types';
 import type { AppInfo } from '../api';
 import { api } from '../api';
-import { inputCls, labelCls } from '../components/ui';
+import { ConfirmModal, inputCls, labelCls } from '../components/ui';
 
 export const AdminConsoleView: React.FC<{
   adminStatus: AdminStatus;
@@ -30,6 +32,7 @@ export const AdminConsoleView: React.FC<{
   onExportDonorsCsv: () => Promise<void>;
   onImportCommunityCsv: () => Promise<void>;
   onExportCommunityCsv: () => Promise<void>;
+  onOpenCsvMapper?: () => void;
   onAfterZeroOut: () => Promise<void>;
   onAfterRestoreOrSeed: () => Promise<void>;
   onRefreshAdminStatus: () => Promise<void>;
@@ -44,6 +47,7 @@ export const AdminConsoleView: React.FC<{
   onExportDonorsCsv,
   onImportCommunityCsv,
   onExportCommunityCsv,
+  onOpenCsvMapper,
   onAfterZeroOut,
   onAfterRestoreOrSeed,
   onRefreshAdminStatus,
@@ -65,6 +69,49 @@ export const AdminConsoleView: React.FC<{
   const [nextPassphrase, setNextPassphrase] = useState('');
   const [nextPassphraseConfirm, setNextPassphraseConfirm] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
+
+  // Independent Partial Zero-Out State (Donors vs. Community)
+  const [confirmPartialZeroOut, setConfirmPartialZeroOut] = useState<
+    'donors' | 'community' | null
+  >(null);
+  const [partialZeroOutBusy, setPartialZeroOutBusy] = useState(false);
+
+  const zeroOutSectionRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (unlockedPassphrase && highlightZeroOut && zeroOutSectionRef.current) {
+      zeroOutSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [unlockedPassphrase, highlightZeroOut]);
+
+  const handleConfirmPartialZeroOut = async () => {
+    if (!unlockedPassphrase || !confirmPartialZeroOut || partialZeroOutBusy) return;
+    const target = confirmPartialZeroOut;
+    setPartialZeroOutBusy(true);
+    try {
+      if (target === 'donors') {
+        const res = await api.zeroOutDonorData(unlockedPassphrase);
+        setConfirmPartialZeroOut(null);
+        await onAfterRestoreOrSeed();
+        onNotify(
+          'success',
+          `Zeroed out donor data (${res.deletedDonors} donor(s) and ${res.deletedDonations} donation(s) removed).`
+        );
+      } else {
+        const res = await api.zeroOutCommunityData(unlockedPassphrase);
+        setConfirmPartialZeroOut(null);
+        await onAfterRestoreOrSeed();
+        onNotify(
+          'success',
+          `Zeroed out community data (${res.deletedCommunityContacts} community contact(s) removed).`
+        );
+      }
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setPartialZeroOutBusy(false);
+    }
+  };
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -231,163 +278,122 @@ export const AdminConsoleView: React.FC<{
         </button>
       </div>
 
-      {/* DANGER ZONE: ZERO OUT FOR NEW ORGANIZATION */}
+      {/* Donor & Community Data CSV Import, Export & Independent Zero-Out (Admin Protected) */}
       <div
-        className={`rounded-2xl border-2 p-6 space-y-5 bg-white shadow-xs ${
-          highlightZeroOut ? 'border-rose-500 ring-4 ring-rose-500/10' : 'border-rose-300'
-        }`}
+        data-testid="admin-section-csv-import-export"
+        className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5"
       >
-        <div className="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
-          <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-rose-100 text-rose-700 shrink-0">
-              <ShieldAlert className="w-6 h-6" />
-            </div>
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-2.5">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Donor Data CSV Import &amp; Export (Admin Protected)
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Bulk-import (with interactive CSV-to-database field mapping), export, or independently zero out Donor Directory records or Community Directory contacts without affecting the rest of the database.
+            </p>
+          </div>
+          {onOpenCsvMapper && (
+            <button
+              type="button"
+              onClick={onOpenCsvMapper}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shrink-0"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              Open CSV Field Mapper...
+            </button>
+          )}
+        </div>
+
+        {/* Donor Data Sub-Panel */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
-                Strictly Admin Function • Factory Reset
-              </span>
-              <h2 className="text-lg font-bold text-slate-900">
-                Zero Out Application for a New Organization
-              </h2>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Permanently erases <strong>all donors, donations, thank-you records, grantors, grant applications, grant payments, funds, receipt number counters, and organization identity settings</strong>, compacts the SQLite file (`VACUUM`), and immediately re-opens Habitat-Track at the <strong>Empty-Database Welcome &amp; Import Screen</strong>.
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                Donor Data
+              </h3>
+              <p className="text-xs text-slate-500">
+                Current:{' '}
+                {appInfo
+                  ? `${appInfo.counts.donors} donor(s), ${appInfo.counts.donations} donation(s)`
+                  : 'Loaded'}
               </p>
             </div>
           </div>
-        </div>
-
-        {/* Step 1: Recommended Backup */}
-        <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-slate-600">
-            <strong className="text-slate-900 block">
-              Step 1 (Optional): Archive Current Database Before Zeroing Out
-            </strong>
-            Current records:{' '}
-            {appInfo
-              ? `${appInfo.counts.donors} donors, ${appInfo.counts.donations} donations, ${appInfo.counts.grantors} grantors, ${appInfo.counts.grants} grants`
-              : 'Loaded'}
-          </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onImportDonorsCsv}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+              >
+                <Upload className="w-4 h-4" />
+                Import Donors CSV...
+              </button>
+              <button
+                type="button"
+                onClick={onExportDonorsCsv}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+              >
+                <Download className="w-4 h-4" />
+                Export Donors CSV...
+              </button>
+            </div>
             <button
               type="button"
-              onClick={onBackupDb}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+              onClick={() => setConfirmPartialZeroOut('donors')}
+              disabled={partialZeroOutBusy}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-100 disabled:opacity-40 transition"
             >
-              <HardDriveDownload className="w-3.5 h-3.5" />
-              Save .sqlite Backup
+              <Trash2 className="w-3.5 h-3.5" />
+              Zero Out Donor Data...
             </button>
+          </div>
+        </div>
+
+        {/* Community Data Sub-Panel */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wide">
+                Community Directory Data
+              </h3>
+              <p className="text-xs text-slate-500">
+                Current:{' '}
+                {appInfo
+                  ? `${appInfo.counts.communityContacts} community contact(s)`
+                  : 'Loaded'}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onImportCommunityCsv}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+              >
+                <Upload className="w-4 h-4" />
+                Import Community CSV...
+              </button>
+              <button
+                type="button"
+                onClick={onExportCommunityCsv}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+              >
+                <Download className="w-4 h-4" />
+                Export Community CSV...
+              </button>
+            </div>
             <button
               type="button"
-              onClick={onExportJsonArchive}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+              onClick={() => setConfirmPartialZeroOut('community')}
+              disabled={partialZeroOutBusy}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold hover:bg-rose-100 disabled:opacity-40 transition"
             >
-              <FileJson className="w-3.5 h-3.5" />
-              Export .json Archive
+              <Trash2 className="w-3.5 h-3.5" />
+              Zero Out Community Data...
             </button>
           </div>
-        </div>
-
-        {/* Step 2: Confirm & Execute Zero-Out */}
-        <form onSubmit={handleExecuteZeroOut} className="space-y-4" autoComplete="off">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className={labelCls}>
-                Type <code className="text-rose-700 font-bold">ZERO OUT</code> to confirm *
-              </label>
-              <input
-                required
-                className={inputCls}
-                placeholder="ZERO OUT"
-                value={zeroOutConfirmText}
-                onChange={(e) => setZeroOutConfirmText(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className={labelCls}>Re-enter Administrator Password *</label>
-              <input
-                type="password"
-                required
-                autoComplete="new-password"
-                className={inputCls}
-                placeholder="Confirm Admin Password"
-                value={zeroOutPassConfirm}
-                onChange={(e) => setZeroOutPassConfirm(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={resetPassphraseToo}
-              onChange={(e) => setResetPassphraseToo(e.target.checked)}
-              className="rounded border-slate-300 text-rose-600"
-            />
-            Reset Administrator Password back to default (<code className="font-mono">admin</code>) as well
-          </label>
-
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={
-                zeroOutBusy ||
-                zeroOutConfirmText.trim().toUpperCase() !== 'ZERO OUT' ||
-                !zeroOutPassConfirm
-              }
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 disabled:opacity-40 shadow-xs transition"
-            >
-              <RotateCcw className="w-4 h-4" />
-              {zeroOutBusy
-                ? 'Zeroing Out Database...'
-                : 'Zero Out App for New Organization'}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Donor CSV Import & Export (Admin Protected) */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-        <div className="border-b border-slate-100 pb-2.5">
-          <h2 className="text-sm font-bold text-slate-900">
-            Donor Data CSV Import &amp; Export (Admin Protected)
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Bulk-import donor records from a CSV file or export the full Donor Directory to CSV.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={onImportDonorsCsv}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
-          >
-            <Upload className="w-4 h-4" />
-            Import Donors CSV...
-          </button>
-          <button
-            type="button"
-            onClick={onExportDonorsCsv}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
-          >
-            <Download className="w-4 h-4" />
-            Export Donors CSV...
-          </button>
-          <button
-            type="button"
-            onClick={onImportCommunityCsv}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
-          >
-            <Upload className="w-4 h-4" />
-            Import Community CSV...
-          </button>
-          <button
-            type="button"
-            onClick={onExportCommunityCsv}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
-          >
-            <Download className="w-4 h-4" />
-            Export Community CSV...
-          </button>
         </div>
       </div>
 
@@ -501,6 +507,147 @@ export const AdminConsoleView: React.FC<{
           </button>
         </form>
       </div>
+
+      {/* DANGER ZONE (BOTTOM OF PAGE): ZERO OUT FOR NEW ORGANIZATION */}
+      <div
+        ref={zeroOutSectionRef}
+        data-testid="admin-section-zero-out-app"
+        className={`rounded-2xl border-2 p-6 space-y-5 bg-white shadow-xs ${
+          highlightZeroOut ? 'border-rose-500 ring-4 ring-rose-500/10' : 'border-rose-300'
+        }`}
+      >
+        <div className="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-xl bg-rose-100 text-rose-700 shrink-0">
+              <ShieldAlert className="w-6 h-6" />
+            </div>
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
+                Strictly Admin Function • Factory Reset
+              </span>
+              <h2 className="text-lg font-bold text-slate-900">
+                Zero Out Application for a New Organization
+              </h2>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                Permanently erases <strong>all donors, donations, thank-you records, community contacts, grantors, grant applications, grant payments, funds, receipt number counters, and organization identity settings</strong>, compacts the SQLite file (`VACUUM`), and immediately re-opens Habitat-Track at the <strong>Empty-Database Welcome &amp; Import Screen</strong>.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Step 1: Recommended Backup */}
+        <div className="bg-slate-50 rounded-xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs text-slate-600">
+            <strong className="text-slate-900 block">
+              Step 1 (Optional): Archive Current Database Before Zeroing Out
+            </strong>
+            Current records:{' '}
+            {appInfo
+              ? `${appInfo.counts.donors} donors, ${appInfo.counts.donations} donations, ${appInfo.counts.communityContacts} community contacts, ${appInfo.counts.grantors} grantors, ${appInfo.counts.grants} grants`
+              : 'Loaded'}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onBackupDb}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
+            >
+              <HardDriveDownload className="w-3.5 h-3.5" />
+              Save .sqlite Backup
+            </button>
+            <button
+              type="button"
+              onClick={onExportJsonArchive}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+            >
+              <FileJson className="w-3.5 h-3.5" />
+              Export .json Archive
+            </button>
+          </div>
+        </div>
+
+        {/* Step 2: Confirm & Execute Zero-Out */}
+        <form onSubmit={handleExecuteZeroOut} className="space-y-4" autoComplete="off">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className={labelCls}>
+                Type <code className="text-rose-700 font-bold">ZERO OUT</code> to confirm *
+              </label>
+              <input
+                required
+                className={inputCls}
+                placeholder="ZERO OUT"
+                value={zeroOutConfirmText}
+                onChange={(e) => setZeroOutConfirmText(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Re-enter Administrator Password *</label>
+              <input
+                type="password"
+                required
+                autoComplete="new-password"
+                className={inputCls}
+                placeholder="Confirm Admin Password"
+                value={zeroOutPassConfirm}
+                onChange={(e) => setZeroOutPassConfirm(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={resetPassphraseToo}
+              onChange={(e) => setResetPassphraseToo(e.target.checked)}
+              className="rounded border-slate-300 text-rose-600"
+            />
+            Reset Administrator Password back to default (<code className="font-mono">admin</code>) as well
+          </label>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={
+                zeroOutBusy ||
+                zeroOutConfirmText.trim().toUpperCase() !== 'ZERO OUT' ||
+                !zeroOutPassConfirm
+              }
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 disabled:opacity-40 shadow-xs transition"
+            >
+              <RotateCcw className="w-4 h-4" />
+              {zeroOutBusy
+                ? 'Zeroing Out Database...'
+                : 'Zero Out App for New Organization'}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Confirmation Modal for Independent Donor or Community Zero-Out */}
+      <ConfirmModal
+        open={confirmPartialZeroOut !== null}
+        title={
+          confirmPartialZeroOut === 'donors'
+            ? 'Zero Out Donor Data'
+            : 'Zero Out Community Directory Data'
+        }
+        message={
+          confirmPartialZeroOut === 'donors'
+            ? `Permanently delete all ${appInfo?.counts.donors ?? 0} donor(s) and ${appInfo?.counts.donations ?? 0} associated donation(s)? Community Directory contacts, Grantors, Grants, Funds, and Organization Settings will NOT be affected.`
+            : `Permanently delete all ${appInfo?.counts.communityContacts ?? 0} Community Directory contact(s)? Donors, Donations, Grantors, Grants, Funds, and Organization Settings will NOT be affected.`
+        }
+        confirmLabel={
+          confirmPartialZeroOut === 'donors'
+            ? 'Zero Out Donor Data'
+            : 'Zero Out Community Data'
+        }
+        danger
+        onCancel={() => {
+          if (!partialZeroOutBusy) setConfirmPartialZeroOut(null);
+        }}
+        onConfirm={handleConfirmPartialZeroOut}
+      />
     </div>
   );
 };

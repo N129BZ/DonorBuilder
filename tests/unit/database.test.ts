@@ -8,7 +8,9 @@ import {
   renderThankYouLetterBody,
   toCsvString,
   parseCsvString,
+  parseCsvWithHeaders,
 } from '../../src/shared/formatters';
+import { buildAutoColumnMapping } from '../../src/shared/csvMapping';
 
 describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
   let tmpDir: string;
@@ -444,5 +446,150 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
     const imp = db.importCommunityContactsCsv(csv);
     expect(imp.communityContactsImported).toBe(1);
     expect(db.listCommunityContacts().length).toBe(2);
+  });
+
+  it('zeros out Donor data and Community data independently with Admin passphrase enforcement', () => {
+    seedDemoData(db);
+    db.createCommunityContact({
+      organization_name: 'Chamber Partner One',
+      first_name: 'Casey',
+      last_name: 'Jordan',
+      title: 'President',
+      email: 'casey@chamber.org',
+      phone: '555-0199',
+      address_line1: '100 Commerce Way',
+      address_line2: '',
+      city: 'Springfield',
+      state: 'IL',
+      postal_code: '62701',
+      country: 'USA',
+      category: 'Chamber Member',
+      opt_in_email: true,
+      opt_in_mail: true,
+      status: 'Active',
+      tags: '',
+      notes: '',
+    });
+
+    const initialCounts = db.getRecordCounts();
+    expect(initialCounts.donors).toBeGreaterThan(0);
+    expect(initialCounts.donations).toBeGreaterThan(0);
+    expect(initialCounts.communityContacts).toBe(1);
+    expect(initialCounts.grantors).toBeGreaterThan(0);
+
+    // Reject invalid admin passphrase on both partial zero-outs
+    expect(() => db.zeroOutDonorData('wrong-pass')).toThrow(/Invalid Administrator passphrase/);
+    expect(() => db.zeroOutCommunityData('wrong-pass')).toThrow(/Invalid Administrator passphrase/);
+
+    // 1. Zero out ONLY donor data -> community contacts, grantors, grants, and funds remain untouched
+    const donorZeroRes = db.zeroOutDonorData('admin');
+    expect(donorZeroRes.deletedDonors).toBe(initialCounts.donors);
+    expect(donorZeroRes.deletedDonations).toBe(initialCounts.donations);
+    expect(donorZeroRes.counts.donors).toBe(0);
+    expect(donorZeroRes.counts.donations).toBe(0);
+    expect(donorZeroRes.counts.communityContacts).toBe(1);
+    expect(donorZeroRes.counts.grantors).toBe(initialCounts.grantors);
+    expect(donorZeroRes.counts.grants).toBe(initialCounts.grants);
+    expect(db.getAdminStatus().orgInitialized).toBe(true);
+
+    // Add a donor back and then zero out ONLY community data -> donor & donation remain untouched
+    const newDonor = db.createDonor({
+      donor_type: 'Individual',
+      title: '',
+      first_name: 'Robin',
+      last_name: 'chen',
+      organization_name: '',
+      envelope_name: '',
+      salutation: '',
+      email: 'robin@example.org',
+      phone: '',
+      alt_phone: '',
+      preferred_contact: 'Email',
+      address_line1: '12 Oak St',
+      address_line2: '',
+      city: 'Springfield',
+      state: 'IL',
+      postal_code: '62701',
+      country: 'USA',
+      opt_in_mail: true,
+      opt_in_email: true,
+      is_anonymous_default: false,
+      employer: '',
+      matching_gift_eligible: false,
+      donor_tier: 'Standard',
+      tags: '',
+      status: 'Active',
+      notes: '',
+    });
+    expect(newDonor.id).toBe(1); // auto-increment sequence was reset
+
+    const commZeroRes = db.zeroOutCommunityData('admin');
+    expect(commZeroRes.deletedCommunityContacts).toBe(1);
+    expect(commZeroRes.counts.communityContacts).toBe(0);
+    expect(commZeroRes.counts.donors).toBe(1);
+    expect(commZeroRes.counts.grantors).toBe(initialCounts.grantors);
+    expect(db.getAdminStatus().orgInitialized).toBe(true);
+  });
+
+  it('auto-matches CSV headers and imports custom-mapped CSV columns into Donors, Community, Donations, and Grants', () => {
+    const stdCsv = toCsvString(
+      ['COMPANY NAME', 'CONTACT', 'ADDRESS', 'CITY', 'STATE', 'ZIP'],
+      [['Cedar Creek Hardware', 'Pat Riley', '400 Pine Rd', 'Cedar', 'TX', '78600']]
+    );
+    const parsedStd = parseCsvWithHeaders(stdCsv);
+    const autoMap = buildAutoColumnMapping(parsedStd.normalizedHeaders, 'donors');
+    expect(autoMap).toEqual({
+      company_name: 'organization_name',
+      contact: 'contact',
+      address: 'address_line1',
+      city: 'city',
+      state: 'state',
+      zip: 'postal_code',
+    });
+
+    // Custom non-standard headers mapped explicitly by user, skipping ignored column
+    const customDonorCsv = toCsvString(
+      ['COL_A', 'COL_B', 'COL_C', 'COL_IGNORE'],
+      [['Hilltop Bakery', 'morgan@hilltop.org', 'Inactive', 'SHOULD_NOT_IMPORT']]
+    );
+    const donorMappedRes = db.importMappedCsv('donors', customDonorCsv, {
+      col_a: 'organization_name',
+      col_b: 'email',
+      col_c: 'status',
+      col_ignore: '',
+    });
+    expect(donorMappedRes.donorsImported).toBe(1);
+    const importedDonor = db.listDonors({ status: 'All' })[0];
+    expect(importedDonor.organization_name).toBe('Hilltop Bakery');
+    expect(importedDonor.email).toBe('morgan@hilltop.org');
+    expect(importedDonor.status).toBe('Inactive');
+    expect(importedDonor.notes).toBe('');
+
+    // Custom Community CSV mapping
+    const customCommCsv = toCsvString(
+      ['BIZ_LABEL', 'REP_EMAIL', 'GROUP_KIND'],
+      [['Valley Rotary', 'hello@valleyrotary.org', 'Civic / Government']]
+    );
+    const commMappedRes = db.importMappedCsv('community', customCommCsv, {
+      biz_label: 'organization_name',
+      rep_email: 'email',
+      group_kind: 'category',
+    });
+    expect(commMappedRes.communityContactsImported).toBe(1);
+    expect(db.listCommunityContacts()[0].category).toBe('Civic / Government');
+
+    // Custom Donations CSV mapping
+    const customDonCsv = toCsvString(
+      ['GIVER_ORG', 'USD_VAL', 'BUCKET'],
+      [['Hilltop Bakery', '750.00', 'Building Fund']]
+    );
+    const donMappedRes = db.importMappedCsv('donations', customDonCsv, {
+      giver_org: 'organization_name',
+      usd_val: 'amount',
+      bucket: 'fund_name',
+    });
+    expect(donMappedRes.donationsImported).toBe(1);
+    expect(db.listDonations()[0].amount).toBe(750);
+    expect(db.listDonations()[0].fund_name).toBe('Building Fund');
   });
 });

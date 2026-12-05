@@ -24,6 +24,8 @@ import type {
   AppView,
   CommunityContact,
   CommunityContactInput,
+  CsvImportTarget,
+  CsvPreviewResult,
   DashboardSummary,
   Donation,
   DonationInput,
@@ -37,6 +39,7 @@ import type {
   GrantorInput,
   GrantPayment,
   GrantPaymentInput,
+  ImportSummary,
   OrgSettings,
   ThankYouMethod,
 } from '../shared/types';
@@ -60,6 +63,7 @@ import { FundsView } from './views/FundsView';
 import { ReportsView } from './views/ReportsView';
 import { MailingLabelsView } from './views/MailingLabelsView';
 import { SettingsView } from './views/SettingsView';
+import { CsvImportMapperView } from './views/CsvImportMapperView';
 
 const fallbackOrg: OrgSettings = {
   org_name: '',
@@ -115,6 +119,11 @@ export const App: React.FC = () => {
   const [importCenterOpen, setImportCenterOpen] = useState(false);
   const [highlightAdminZeroOut, setHighlightAdminZeroOut] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+
+  // Interactive CSV Field Mapper State
+  const [csvMapperTarget, setCsvMapperTarget] = useState<CsvImportTarget>('donors');
+  const [csvMapperPreview, setCsvMapperPreview] = useState<CsvPreviewResult | null>(null);
+  const [csvMapperReturnView, setCsvMapperReturnView] = useState<AppView>('dashboard');
 
   // Top Header Dropdowns
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
@@ -340,71 +349,83 @@ export const App: React.FC = () => {
     }
   }, [notify]);
 
-  const handleImportDonorsCsv = useCallback(async () => {
-    try {
-      const res = await api.importDonorsCsvDialog();
-      if (!res.canceled) {
-        await refreshAll();
+  const openCsvMapperForTarget = useCallback(
+    async (target: CsvImportTarget, sourcePath?: string) => {
+      try {
+        const preview = await api.previewCsvFile(sourcePath);
+        if (!preview.canceled && preview.filePath) {
+          setImportCenterOpen(false);
+          setCsvMapperReturnView((curr) =>
+            curr === 'csv-mapper' ? csvMapperReturnView : curr
+          );
+          setCsvMapperTarget(target);
+          setCsvMapperPreview(preview);
+          setView('csv-mapper');
+        }
+      } catch (err) {
+        notify('error', `CSV preview failed: ${(err as Error).message}`);
+      }
+    },
+    [csvMapperReturnView, notify]
+  );
+
+  const handleMappedCsvComplete = useCallback(
+    async (target: CsvImportTarget, res: ImportSummary) => {
+      await refreshAll();
+      setCsvMapperPreview(null);
+      if (target === 'donors') {
         if (res.donorsImported > 0) {
           setView('donors');
           notify(
             'success',
             `Imported ${res.donorsImported} donor(s)${
-              res.skipped ? ` (${res.skipped} empty rows skipped)` : ''
+              res.skipped ? ` (${res.skipped} row(s) skipped)` : ''
             }`
           );
         } else {
-          const cols = res.detectedHeaders?.length
-            ? ` (Found columns: ${res.detectedHeaders.join(', ')})`
-            : '';
-          notify(
-            'error',
-            `No donor records could be parsed from CSV${cols}`
-          );
+          notify('error', 'No donor records could be imported with the selected field mapping.');
         }
-      }
-    } catch (err) {
-      notify('error', `Donors CSV import failed: ${(err as Error).message}`);
-    }
-  }, [refreshAll, notify]);
-
-  const handleImportDonationsCsv = useCallback(async () => {
-    try {
-      const res = await api.importDonationsCsvDialog();
-      if (!res.canceled) {
-        await refreshAll();
-        notify(
-          'success',
-          `Imported ${res.donationsImported} donation(s) and ${res.donorsImported} new donor(s)`
-        );
-      }
-    } catch (err) {
-      notify('error', `Donations CSV import failed: ${(err as Error).message}`);
-    }
-  }, [refreshAll, notify]);
-
-  const handleImportCommunityCsv = useCallback(async () => {
-    try {
-      const res = await api.importCommunityCsvDialog();
-      if (!res.canceled) {
-        await refreshAll();
+      } else if (target === 'community') {
         const count = res.communityContactsImported || 0;
         if (count > 0) {
           setView('community');
           notify(
             'success',
             `Imported ${count} community contact(s)${
-              res.skipped ? ` (${res.skipped} empty rows skipped)` : ''
+              res.skipped ? ` (${res.skipped} row(s) skipped)` : ''
             }`
           );
         } else {
-          notify('error', 'No community contact records could be parsed from CSV.');
+          notify('error', 'No community contacts could be imported with the selected field mapping.');
         }
+      } else if (target === 'donations') {
+        setView('donations');
+        notify(
+          'success',
+          `Imported ${res.donationsImported} donation(s) and ${res.donorsImported} new donor(s)`
+        );
+      } else {
+        setView('grants');
+        notify(
+          'success',
+          `Imported ${res.grantorsImported} grantor(s) and ${res.grantsImported} grant application(s)`
+        );
       }
-    } catch (err) {
-      notify('error', `Community CSV import failed: ${(err as Error).message}`);
-    }
-  }, [refreshAll, notify]);
+    },
+    [refreshAll, notify]
+  );
+
+  const handleImportDonorsCsv = useCallback(async () => {
+    await openCsvMapperForTarget('donors');
+  }, [openCsvMapperForTarget]);
+
+  const handleImportDonationsCsv = useCallback(async () => {
+    await openCsvMapperForTarget('donations');
+  }, [openCsvMapperForTarget]);
+
+  const handleImportCommunityCsv = useCallback(async () => {
+    await openCsvMapperForTarget('community');
+  }, [openCsvMapperForTarget]);
 
   const handleExportCommunityCsv = useCallback(async () => {
     const csv = toCsvString(
@@ -458,19 +479,8 @@ export const App: React.FC = () => {
   }, [communityContacts, notify]);
 
   const handleImportGrantsCsv = useCallback(async () => {
-    try {
-      const res = await api.importGrantsCsvDialog();
-      if (!res.canceled) {
-        await refreshAll();
-        notify(
-          'success',
-          `Imported ${res.grantorsImported} grantor(s) and ${res.grantsImported} grant application(s)`
-        );
-      }
-    } catch (err) {
-      notify('error', `Grants CSV import failed: ${(err as Error).message}`);
-    }
-  }, [refreshAll, notify]);
+    await openCsvMapperForTarget('grants');
+  }, [openCsvMapperForTarget]);
 
   const handleImportJsonArchive = useCallback(async () => {
     try {
@@ -546,6 +556,12 @@ export const App: React.FC = () => {
     const unsubscribe = api.onMenuCommand((cmd) => {
       if (cmd.type === 'navigate') {
         setHighlightAdminZeroOut(false);
+        if (cmd.view === 'csv-mapper') {
+          setCsvMapperReturnView((curr) =>
+            curr === 'csv-mapper' ? 'dashboard' : curr
+          );
+          setCsvMapperPreview(null);
+        }
         setView(cmd.view);
       } else if (cmd.type === 'modal') {
         if (cmd.modal === 'new-donor') setQuickDonorOpen(true);
@@ -741,6 +757,29 @@ export const App: React.FC = () => {
     adminStatus.isDatabaseEmpty && !adminStatus.orgInitialized;
 
   if (showEmptyWelcomeScreen) {
+    if (view === 'csv-mapper') {
+      return (
+        <>
+          <div className="min-h-screen w-full bg-slate-100 p-6 overflow-y-auto">
+            <CsvImportMapperView
+              initialTarget={csvMapperTarget}
+              initialPreview={csvMapperPreview}
+              onCancel={() => {
+                setCsvMapperPreview(null);
+                setView('dashboard');
+              }}
+              onImportComplete={handleMappedCsvComplete}
+              onNotify={notify}
+            />
+          </div>
+          <ToastStack
+            toasts={toasts}
+            onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+          />
+        </>
+      );
+    }
+
     return (
       <>
         <WelcomeOnboardingView
@@ -754,6 +793,7 @@ export const App: React.FC = () => {
           onImportDonorsCsv={handleImportDonorsCsv}
           onImportDonationsCsv={handleImportDonationsCsv}
           onImportGrantsCsv={handleImportGrantsCsv}
+          onImportCommunityCsv={handleImportCommunityCsv}
           onImportJsonArchive={handleImportJsonArchive}
           onRestoreSqlite={handleEmptyDbRestoreSqlite}
           onLoadSampleOrg={async () => {
@@ -1264,6 +1304,12 @@ export const App: React.FC = () => {
               onExportDonorsCsv={handleExportDonorsCsv}
               onImportCommunityCsv={handleImportCommunityCsv}
               onExportCommunityCsv={handleExportCommunityCsv}
+              onOpenCsvMapper={() => {
+                setCsvMapperReturnView('admin');
+                setCsvMapperTarget('donors');
+                setCsvMapperPreview(null);
+                setView('csv-mapper');
+              }}
               onAfterZeroOut={async () => {
                 setView('dashboard');
                 await refreshAll();
@@ -1275,6 +1321,23 @@ export const App: React.FC = () => {
                 const st = await api.getAdminStatus();
                 setAdminStatus(st);
               }}
+              onNotify={notify}
+            />
+          )}
+
+          {view === 'csv-mapper' && (
+            <CsvImportMapperView
+              initialTarget={csvMapperTarget}
+              initialPreview={csvMapperPreview}
+              onCancel={() => {
+                setCsvMapperPreview(null);
+                setView(
+                  csvMapperReturnView === 'csv-mapper'
+                    ? 'dashboard'
+                    : csvMapperReturnView
+                );
+              }}
+              onImportComplete={handleMappedCsvComplete}
               onNotify={notify}
             />
           )}

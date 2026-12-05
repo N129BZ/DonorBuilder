@@ -21,6 +21,7 @@ export const WelcomeOnboardingView: React.FC<{
   onImportDonorsCsv: () => Promise<void>;
   onImportDonationsCsv: () => Promise<void>;
   onImportGrantsCsv: () => Promise<void>;
+  onImportCommunityCsv?: () => Promise<void>;
   onImportJsonArchive: () => Promise<void>;
   onRestoreSqlite: () => Promise<void>;
   onLoadSampleOrg: () => Promise<void>;
@@ -31,6 +32,7 @@ export const WelcomeOnboardingView: React.FC<{
   onImportDonorsCsv,
   onImportDonationsCsv,
   onImportGrantsCsv,
+  onImportCommunityCsv,
   onImportJsonArchive,
   onRestoreSqlite,
   onLoadSampleOrg,
@@ -115,6 +117,7 @@ export const WelcomeOnboardingView: React.FC<{
               onImportDonorsCsv={onImportDonorsCsv}
               onImportDonationsCsv={onImportDonationsCsv}
               onImportGrantsCsv={onImportGrantsCsv}
+              onImportCommunityCsv={onImportCommunityCsv}
               onImportJsonArchive={onImportJsonArchive}
               onRestoreSqlite={onRestoreSqlite}
               onNotify={onNotify}

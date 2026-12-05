@@ -217,6 +217,10 @@ export function buildApplicationMenu(
           click: () => send({ type: 'modal', modal: 'import-center' }),
         },
         {
+          label: 'CSV Field Mapper & Import...',
+          click: () => send({ type: 'navigate', view: 'csv-mapper' }),
+        },
+        {
           label: 'Direct CSV / JSON Imports',
           submenu: [
             {

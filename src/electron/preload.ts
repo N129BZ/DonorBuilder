@@ -19,6 +19,13 @@ const donorApi = {
     ipcRenderer.invoke('file:import-grants-csv', sourcePath),
   importCommunityCsvDialog: (sourcePath?: string) =>
     ipcRenderer.invoke('file:import-community-csv', sourcePath),
+  previewCsvFile: (sourcePath?: string) =>
+    ipcRenderer.invoke('file:preview-csv', sourcePath),
+  importMappedCsv: (
+    target: string,
+    sourcePath: string,
+    columnMapping: Record<string, string>
+  ) => ipcRenderer.invoke('file:import-mapped-csv', target, sourcePath, columnMapping),
   exportJsonArchiveDialog: (targetPath?: string) =>
     ipcRenderer.invoke('file:export-json-archive', targetPath),
   importJsonArchiveDialog: (sourcePath?: string) =>
@@ -41,6 +48,10 @@ const donorApi = {
     ipcRenderer.invoke('admin:change-passphrase', currentPassphrase, newPassphrase),
   zeroOutForNewOrganization: (adminPassphrase: string, resetAdminPassphrase?: boolean) =>
     ipcRenderer.invoke('admin:zero-out', adminPassphrase, resetAdminPassphrase),
+  zeroOutDonorData: (adminPassphrase: string) =>
+    ipcRenderer.invoke('admin:zero-out-donors', adminPassphrase),
+  zeroOutCommunityData: (adminPassphrase: string) =>
+    ipcRenderer.invoke('admin:zero-out-community', adminPassphrase),
 
   // Organization Settings & Initial Onboarding
   getOrgSettings: () => ipcRenderer.invoke('org:get'),

@@ -252,12 +252,16 @@ export function parseCsvWithHeaders(csvContent: string): {
   }
 
   const rawHeaders = nonEmpty[0].map((h) => h.trim());
+  const usedNorm = new Map<string, number>();
   const normalizedHeaders = rawHeaders.map((h, idx) => {
     const clean = h
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '');
-    return clean || `col_${idx}`;
+    const base = clean || `col_${idx}`;
+    const count = usedNorm.get(base) || 0;
+    usedNorm.set(base, count + 1);
+    return count === 0 ? base : `${base}_${count + 1}`;
   });
 
   const parsedRows = nonEmpty.slice(1).map((row) => {

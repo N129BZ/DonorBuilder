@@ -3,6 +3,8 @@ import type {
   AnnualTaxStatement,
   CommunityContact,
   CommunityContactInput,
+  CsvImportTarget,
+  CsvPreviewResult,
   DashboardSummary,
   Donation,
   DonationInput,
@@ -64,6 +66,12 @@ export interface DonorApi {
   importDonationsCsvDialog(sourcePath?: string): Promise<ImportSummary>;
   importGrantsCsvDialog(sourcePath?: string): Promise<ImportSummary>;
   importCommunityCsvDialog(sourcePath?: string): Promise<ImportSummary>;
+  previewCsvFile(sourcePath?: string): Promise<CsvPreviewResult>;
+  importMappedCsv(
+    target: CsvImportTarget,
+    sourcePath: string,
+    columnMapping: Record<string, string>
+  ): Promise<ImportSummary>;
   exportJsonArchiveDialog(
     targetPath?: string
   ): Promise<{ canceled: boolean; filePath?: string }>;
@@ -90,6 +98,17 @@ export interface DonorApi {
     adminPassphrase: string,
     resetAdminPassphrase?: boolean
   ): Promise<{ ok: boolean; status: AdminStatus; counts: AppInfo['counts'] }>;
+  zeroOutDonorData(adminPassphrase: string): Promise<{
+    ok: boolean;
+    deletedDonors: number;
+    deletedDonations: number;
+    counts: AppInfo['counts'];
+  }>;
+  zeroOutCommunityData(adminPassphrase: string): Promise<{
+    ok: boolean;
+    deletedCommunityContacts: number;
+    counts: AppInfo['counts'];
+  }>;
 
   // Organization Settings & Onboarding
   getOrgSettings(): Promise<OrgSettings>;

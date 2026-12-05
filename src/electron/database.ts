@@ -9,6 +9,7 @@ import type {
   CommunityContact,
   CommunityContactInput,
   CommunityStatus,
+  CsvImportTarget,
   DashboardSummary,
   Donation,
   DonationInput,
@@ -38,6 +39,7 @@ import {
   parseCsvWithHeaders,
   parseSmartDonorCsvRow,
 } from '../shared/formatters';
+import { applyColumnMappingToRow } from '../shared/csvMapping';
 
 const BLANK_ORG_SETTINGS: OrgSettings = {
   org_name: '',
@@ -731,7 +733,10 @@ export class DonorDatabase {
     this.db.prepare('DELETE FROM donors WHERE id = ?').run(id);
   }
 
-  public importDonorsCsv(csvContent: string): {
+  public importDonorsCsv(
+    csvContent: string,
+    columnMapping?: Record<string, string>
+  ): {
     imported: number;
     skipped: number;
     detectedHeaders: string[];
@@ -742,12 +747,20 @@ export class DonorDatabase {
 
     this.db.exec('BEGIN TRANSACTION');
     try {
-      for (const r of rows) {
+      for (const rawRow of rows) {
+        const r = columnMapping ? applyColumnMappingToRow(rawRow, columnMapping) : rawRow;
         const parsed = parseSmartDonorCsvRow(r);
         if (!parsed) {
           skipped++;
           continue;
         }
+        const statusRaw = (r.status || '').trim().toLowerCase();
+        const donorStatus: Donor['status'] =
+          statusRaw === 'inactive'
+            ? 'Inactive'
+            : statusRaw === 'deceased'
+            ? 'Deceased'
+            : 'Active';
         this.createDonor({
           donor_type: parsed.donor_type,
           title: parsed.title,
@@ -773,7 +786,7 @@ export class DonorDatabase {
           matching_gift_eligible: false,
           donor_tier: parsed.donor_tier,
           tags: parsed.tags,
-          status: 'Active',
+          status: donorStatus,
           notes: parsed.notes,
         });
         imported++;
@@ -2252,7 +2265,10 @@ export class DonorDatabase {
     });
   }
 
-  public importCommunityContactsCsv(csvContent: string): ImportSummary {
+  public importCommunityContactsCsv(
+    csvContent: string,
+    columnMapping?: Record<string, string>
+  ): ImportSummary {
     const records = parseCsvString(csvContent);
     let communityContactsImported = 0;
     let skipped = 0;
@@ -2266,7 +2282,8 @@ export class DonorDatabase {
 
     this.db.exec('BEGIN TRANSACTION');
     try {
-      for (const row of records) {
+      for (const rawRow of records) {
+        const row = columnMapping ? applyColumnMappingToRow(rawRow, columnMapping) : rawRow;
         const orgName = getVal(row, ['organization_name', 'company_name', 'company', 'business', 'entity', 'organization']);
         const firstName = getVal(row, ['first_name', 'firstname', 'first']);
         const lastName = getVal(row, ['last_name', 'lastname', 'last']);
@@ -2502,6 +2519,77 @@ export class DonorDatabase {
     return this.getAdminStatus();
   }
 
+  /**
+   * Strictly Admin-only partial zero-out: clears all donor and donation records
+   * while leaving Community Directory, Grantors, Grants, Funds, and Org Settings intact.
+   */
+  public zeroOutDonorData(adminPassphrase: string): {
+    deletedDonors: number;
+    deletedDonations: number;
+    counts: ReturnType<DonorDatabase['getRecordCounts']>;
+  } {
+    if (!this.verifyAdminPassphrase(adminPassphrase)) {
+      throw new Error('Invalid Administrator passphrase. Zero-out aborted.');
+    }
+
+    const before = this.getRecordCounts();
+    this.db.exec('BEGIN TRANSACTION');
+    try {
+      this.db.exec(`
+        DELETE FROM donations;
+        DELETE FROM donors;
+        DELETE FROM sqlite_sequence WHERE name IN ('donations', 'donors');
+        INSERT INTO org_settings (key, value) VALUES ('org_initialized', '1')
+          ON CONFLICT(key) DO UPDATE SET value = '1';
+      `);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    this.db.exec('VACUUM;');
+    return {
+      deletedDonors: before.donors,
+      deletedDonations: before.donations,
+      counts: this.getRecordCounts(),
+    };
+  }
+
+  /**
+   * Strictly Admin-only partial zero-out: clears all Community Directory contacts
+   * while leaving Donors, Donations, Grantors, Grants, Funds, and Org Settings intact.
+   */
+  public zeroOutCommunityData(adminPassphrase: string): {
+    deletedCommunityContacts: number;
+    counts: ReturnType<DonorDatabase['getRecordCounts']>;
+  } {
+    if (!this.verifyAdminPassphrase(adminPassphrase)) {
+      throw new Error('Invalid Administrator passphrase. Zero-out aborted.');
+    }
+
+    const before = this.getRecordCounts();
+    this.db.exec('BEGIN TRANSACTION');
+    try {
+      this.db.exec(`
+        DELETE FROM community_contacts;
+        DELETE FROM sqlite_sequence WHERE name = 'community_contacts';
+        INSERT INTO org_settings (key, value) VALUES ('org_initialized', '1')
+          ON CONFLICT(key) DO UPDATE SET value = '1';
+      `);
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    this.db.exec('VACUUM;');
+    return {
+      deletedCommunityContacts: before.communityContacts,
+      counts: this.getRecordCounts(),
+    };
+  }
+
   public clearAllRecords(): void {
     this.db.exec(`
       BEGIN TRANSACTION;
@@ -2523,7 +2611,10 @@ export class DonorDatabase {
 
   // ==================== MULTI-TABLE CSV & JSON ARCHIVE IMPORTS ====================
 
-  public importDonationsCsv(csvContent: string): ImportSummary {
+  public importDonationsCsv(
+    csvContent: string,
+    columnMapping?: Record<string, string>
+  ): ImportSummary {
     const records = parseCsvString(csvContent);
     let donorsImported = 0;
     let donationsImported = 0;
@@ -2551,7 +2642,8 @@ export class DonorDatabase {
 
     this.db.exec('BEGIN TRANSACTION');
     try {
-      for (const r of records) {
+      for (const rawRow of records) {
+        const r = columnMapping ? applyColumnMappingToRow(rawRow, columnMapping) : rawRow;
         const rawAmount = (r.amount || r.gift_amount || r.donation_amount || '')
           .replace(/[$,\s]/g, '')
           .trim();
@@ -2668,7 +2760,10 @@ export class DonorDatabase {
     };
   }
 
-  public importGrantsCsv(csvContent: string): ImportSummary {
+  public importGrantsCsv(
+    csvContent: string,
+    columnMapping?: Record<string, string>
+  ): ImportSummary {
     const records = parseCsvString(csvContent);
     let grantorsImported = 0;
     let grantsImported = 0;
@@ -2678,7 +2773,8 @@ export class DonorDatabase {
 
     this.db.exec('BEGIN TRANSACTION');
     try {
-      for (const r of records) {
+      for (const rawRow of records) {
+        const r = columnMapping ? applyColumnMappingToRow(rawRow, columnMapping) : rawRow;
         const grantorOrg = (
           r.grantor ||
           r.grantor_name ||
@@ -2807,6 +2903,33 @@ export class DonorDatabase {
       fundsImported,
       skipped,
     };
+  }
+
+  public importMappedCsv(
+    target: CsvImportTarget,
+    csvContent: string,
+    columnMapping?: Record<string, string>
+  ): ImportSummary {
+    if (target === 'donors') {
+      const res = this.importDonorsCsv(csvContent, columnMapping);
+      return {
+        donorsImported: res.imported,
+        donationsImported: 0,
+        grantorsImported: 0,
+        grantsImported: 0,
+        fundsImported: 0,
+        communityContactsImported: 0,
+        skipped: res.skipped,
+        detectedHeaders: res.detectedHeaders,
+      };
+    }
+    if (target === 'community') {
+      return this.importCommunityContactsCsv(csvContent, columnMapping);
+    }
+    if (target === 'donations') {
+      return this.importDonationsCsv(csvContent, columnMapping);
+    }
+    return this.importGrantsCsv(csvContent, columnMapping);
   }
 
   public exportJsonArchive(): string {

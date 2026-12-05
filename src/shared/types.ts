@@ -493,6 +493,18 @@ export interface ImportSummary {
   detectedHeaders?: string[];
 }
 
+export type CsvImportTarget = 'donors' | 'community' | 'donations' | 'grants';
+
+export interface CsvPreviewResult {
+  canceled: boolean;
+  filePath?: string;
+  fileName?: string;
+  rawHeaders: string[];
+  normalizedHeaders: string[];
+  sampleRows: Array<Record<string, string>>;
+  totalRows: number;
+}
+
 export type AppView =
   | 'dashboard'
   | 'donors'
@@ -505,7 +517,8 @@ export type AppView =
   | 'reports'
   | 'labels'
   | 'settings'
-  | 'admin';
+  | 'admin'
+  | 'csv-mapper';
 
 export type MenuCommand =
   | { type: 'navigate'; view: AppView }

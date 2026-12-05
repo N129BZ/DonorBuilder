@@ -175,6 +175,29 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     await expect(
       page.getByRole('button', { name: 'Export Community CSV...' })
     ).toBeVisible();
+    const csvSection = page.getByTestId('admin-section-csv-import-export');
+    const zeroOutAppSection = page.getByTestId('admin-section-zero-out-app');
+    await expect(
+      csvSection.getByRole('button', { name: 'Zero Out Donor Data...' })
+    ).toBeVisible();
+    await expect(
+      csvSection.getByRole('button', { name: 'Zero Out Community Data...' })
+    ).toBeVisible();
+
+    // Verify "Zero Out Application for a New Organization" is placed at the bottom of the Admin Console page
+    const isZeroOutAtBottom = await page.evaluate(() => {
+      const csvEl = document.querySelector('[data-testid="admin-section-csv-import-export"]');
+      const zeroEl = document.querySelector('[data-testid="admin-section-zero-out-app"]');
+      if (!csvEl || !zeroEl || !zeroEl.parentElement) return false;
+      const csvRect = csvEl.getBoundingClientRect();
+      const zeroRect = zeroEl.getBoundingClientRect();
+      const siblings = Array.from(zeroEl.parentElement.children).filter(
+        (el) => el.getAttribute('role') !== 'dialog'
+      );
+      return zeroRect.top > csvRect.top && siblings[siblings.length - 1] === zeroEl;
+    });
+    expect(isZeroOutAtBottom).toBe(true);
+    await zeroOutAppSection.scrollIntoViewIfNeeded();
 
     await page.screenshot({
       path: path.join(ARTIFACT_SHOTS_DIR, '08-admin-console-zero-out.png'),
@@ -291,6 +314,94 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     }, pdfPath);
     expect(pdfRes.canceled).toBe(false);
     expect(fs.existsSync(pdfPath)).toBe(true);
+
+    // 7. Verify independent Zero Out Community Data vs. Zero Out Donor Data in Admin Console
+    await page.getByRole('button', { name: /Admin Console/i }).click();
+    await page.getByPlaceholder('Enter Admin Password...').fill('admin');
+    await page.getByRole('button', { name: 'Unlock Administrator Console' }).click();
+
+    const adminCsvCard = page.getByTestId('admin-section-csv-import-export');
+    await expect(adminCsvCard).toContainText('7 donor(s)');
+    await expect(adminCsvCard).toContainText('2 community contact(s)');
+
+    // Zero out ONLY Community Data -> Donors remain 7
+    await adminCsvCard.getByRole('button', { name: 'Zero Out Community Data...' }).click();
+    await page.getByRole('button', { name: 'Zero Out Community Data', exact: true }).click();
+    await expect(adminCsvCard).toContainText('0 community contact(s)');
+    await expect(adminCsvCard).toContainText('7 donor(s)');
+
+    // Zero out ONLY Donor Data -> Donors & Donations become 0 while app stays in Admin Console
+    await adminCsvCard.getByRole('button', { name: 'Zero Out Donor Data...' }).click();
+    await page.getByRole('button', { name: 'Zero Out Donor Data', exact: true }).click();
+    await expect(adminCsvCard).toContainText('0 donor(s), 0 donation(s)');
+    await expect(page.getByRole('heading', { name: 'Administrator Console' })).toBeVisible();
+
+    // 8. Test Interactive CSV Field Mapping View with custom column headers
+    const customDonorCsvPath = path.join(tmpDir, 'custom-headers-donors.csv');
+    fs.writeFileSync(
+      customDonorCsvPath,
+      [
+        'SUPPORTER_ENTITY,REP_FULLNAME,STREET_LOC,TOWN_NAME,ST_ABBR,POST_ZIP,INTERNAL_UNMAPPED',
+        'Lakeside Builders LLC,Dana Sterling,88 Harbor Way,Austin,TX,78701,DO_NOT_IMPORT_ME',
+      ].join('\n'),
+      'utf8'
+    );
+
+    await app.evaluate(({ dialog }, csvFilePath) => {
+      dialog.showOpenDialog = (async () => ({
+        canceled: false,
+        filePaths: [csvFilePath],
+      })) as typeof dialog.showOpenDialog;
+    }, customDonorCsvPath);
+
+    await adminCsvCard.getByRole('button', { name: 'Import Donors CSV...' }).click();
+
+    // Verify CSV Field Mapping & Import View opened
+    const mapperView = page.getByTestId('csv-import-mapper-view');
+    await expect(mapperView).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /CSV Field Mapping & Import/i })
+    ).toBeVisible();
+    await expect(mapperView).toContainText('custom-headers-donors.csv');
+
+    // Map each custom column to the target Donors database field (leave INTERNAL_UNMAPPED skipped)
+    await mapperView
+      .getByLabel('Map CSV column SUPPORTER_ENTITY')
+      .selectOption('organization_name');
+    await mapperView
+      .getByLabel('Map CSV column REP_FULLNAME')
+      .selectOption('contact');
+    await mapperView
+      .getByLabel('Map CSV column STREET_LOC')
+      .selectOption('address_line1');
+    await mapperView
+      .getByLabel('Map CSV column TOWN_NAME')
+      .selectOption('city');
+    await mapperView
+      .getByLabel('Map CSV column ST_ABBR')
+      .selectOption('state');
+    await mapperView
+      .getByLabel('Map CSV column POST_ZIP')
+      .selectOption('postal_code');
+    await mapperView
+      .getByLabel('Map CSV column INTERNAL_UNMAPPED')
+      .selectOption('');
+
+    // Verify live mapped preview shows mapped database values
+    const previewTable = mapperView.getByTestId('csv-mapped-preview-table');
+    await expect(previewTable).toContainText('Lakeside Builders LLC');
+    await expect(previewTable).toContainText('Dana Sterling');
+    await expect(previewTable).not.toContainText('DO_NOT_IMPORT_ME');
+
+    // Execute import and verify navigation to Donors Directory with mapped donor record
+    await mapperView.getByTestId('confirm-mapped-csv-import').click();
+    await expect(
+      page.getByRole('heading', { name: 'Donor Directory' })
+    ).toBeVisible();
+    await expect(
+      page.getByText('Lakeside Builders LLC (Dana Sterling)')
+    ).toBeVisible();
+    await expect(page.getByText('Austin, TX')).toBeVisible();
   } finally {
     await app.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
