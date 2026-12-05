@@ -56,14 +56,6 @@ export const DashboardView: React.FC<{
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={() => onQuickModal('import-center')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition"
-          >
-            <Upload className="w-4 h-4 text-emerald-600" />
-            Import Data
-          </button>
-          <button
-            type="button"
             onClick={() => onQuickModal('new-donor')}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
           >
