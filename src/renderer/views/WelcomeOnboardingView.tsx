@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Home,
   Building2,
   Upload,
   ShieldCheck,
@@ -77,9 +76,11 @@ export const WelcomeOnboardingView: React.FC<{
           {/* Hero Banner */}
           <div className="bg-slate-900 text-white rounded-2xl p-7 shadow-lg border border-slate-800 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500 flex items-center justify-center text-white shadow-md shrink-0">
-                <Home className="w-6 h-6" />
-              </div>
+              <img
+                src="./donorbuilder-icon.svg"
+                alt="DonorBuilder"
+                className="w-12 h-12 rounded-2xl shadow-md shrink-0"
+              />
               <div>
                 <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[11px] font-semibold mb-1">
                   <Database className="w-3 h-3" />

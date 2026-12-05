@@ -75,6 +75,9 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     await expect(
       page.getByRole('button', { name: 'Select Donors CSV...' })
     ).toBeVisible();
+    const welcomeIcon = page.locator('img[src="./donorbuilder-icon.svg"]');
+    await expect(welcomeIcon).toBeVisible();
+    expect(await welcomeIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
     await page.screenshot({
       path: path.join(ARTIFACT_SHOTS_DIR, '07-empty-db-welcome-import.png'),
@@ -93,6 +96,9 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     await expect(
       page.getByText(/Empty Database Ready — Import Your Existing Records/i)
     ).toBeVisible();
+    const sidebarIcon = page.locator('aside img[src="./donorbuilder-icon.svg"]');
+    await expect(sidebarIcon).toBeVisible();
+    expect(await sidebarIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
     // Import MasterDonorList.csv (or fallback test CSV) into the empty organization
     const masterCsv = path.resolve(__dirname, '../../MasterDonorList.csv');

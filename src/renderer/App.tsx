@@ -13,7 +13,6 @@ import {
   Plus,
   ChevronDown,
   HelpCircle,
-  Home,
   ShieldAlert,
   ZoomIn,
   ZoomOut,
@@ -928,9 +927,11 @@ export const App: React.FC = () => {
       {/* Left Navigation Sidebar */}
       <aside className="no-print w-64 bg-slate-900 text-slate-200 flex flex-col shrink-0 select-none border-r border-slate-800">
         <div className="px-5 py-4 flex items-center gap-3 border-b border-slate-800">
-          <div className="w-9 h-9 rounded-xl bg-emerald-600 flex items-center justify-center text-white shadow-sm shrink-0">
-            <Home className="w-5 h-5" />
-          </div>
+          <img
+            src="./donorbuilder-icon.svg"
+            alt="DonorBuilder"
+            className="w-9 h-9 rounded-xl shadow-sm shrink-0"
+          />
           <div className="min-w-0">
             <div className="font-bold text-white text-sm tracking-tight truncate">
               DonorBuilder
@@ -1408,11 +1409,18 @@ export const App: React.FC = () => {
         onClose={() => setAboutOpen(false)}
       >
         <div className="space-y-4 text-xs text-slate-600 leading-relaxed">
-          <p>
-            <strong>DonorBuilder</strong> provides 100% offline, self-contained stewardship tracking
-            for non-profit organizations — powered by an embedded Chromium GUI and built-in SQLite
-            database with zero reliance on external web browsers or cloud servers.
-          </p>
+          <div className="flex items-start gap-3">
+            <img
+              src="./donorbuilder-icon.svg"
+              alt="DonorBuilder"
+              className="w-10 h-10 rounded-xl shadow-xs shrink-0"
+            />
+            <p>
+              <strong>DonorBuilder</strong> provides 100% offline, self-contained stewardship tracking
+              for non-profit organizations — powered by an embedded Chromium GUI and built-in SQLite
+              database with zero reliance on external web browsers or cloud servers.
+            </p>
+          </div>
           <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-1.5">
             <div className="font-bold text-slate-800 uppercase">Keyboard Shortcuts</div>
             <div className="grid grid-cols-2 gap-1">
