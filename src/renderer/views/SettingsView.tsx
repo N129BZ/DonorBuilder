@@ -7,6 +7,7 @@ import {
   FileJson,
   FileText,
   Lock,
+  ArrowLeft,
 } from 'lucide-react';
 import type { AppView, OrgSettings } from '../../shared/types';
 import type { AppInfo } from '../api';
@@ -19,6 +20,7 @@ export const SettingsView: React.FC<{
   onBackupDb: () => Promise<void>;
   onExportJsonArchive: () => Promise<void>;
   onNavigate: (view: AppView) => void;
+  onBackToAdmin?: () => void;
 }> = ({
   org,
   appInfo,
@@ -26,6 +28,7 @@ export const SettingsView: React.FC<{
   onBackupDb,
   onExportJsonArchive,
   onNavigate,
+  onBackToAdmin,
 }) => {
     const [form, setForm] = useState<OrgSettings>(org);
 
@@ -56,14 +59,26 @@ export const SettingsView: React.FC<{
 
     return (
       <div className="space-y-6 max-w-5xl">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Building2 className="w-5 h-5 text-emerald-600" />
-            Organization &amp; Tax Receipt Settings
-          </h1>
-          <p className="text-sm text-slate-500">
-            Configure your non-profit identity, return mailing address, and IRS 501(c)(3) acknowledgment letter templates
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-emerald-600" />
+              Organization &amp; Tax Receipt Settings
+            </h1>
+            <p className="text-sm text-slate-500">
+              Configure your non-profit identity, return mailing address, and IRS 501(c)(3) acknowledgment letter templates
+            </p>
+          </div>
+          {onBackToAdmin && (
+            <button
+              type="button"
+              onClick={onBackToAdmin}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to Administrator Console
+            </button>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">

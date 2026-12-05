@@ -9,7 +9,6 @@ import {
   FolderKanban,
   FileBarChart2,
   Tag,
-  Settings,
   Plus,
   ChevronDown,
   HelpCircle,
@@ -117,7 +116,14 @@ export const App: React.FC = () => {
   const [triggerNewFundModal, setTriggerNewFundModal] = useState(false);
   const [importCenterOpen, setImportCenterOpen] = useState(false);
   const [highlightAdminZeroOut, setHighlightAdminZeroOut] = useState(false);
+  const [adminSettingsAuthorized, setAdminSettingsAuthorized] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+
+  useEffect(() => {
+    if (view !== 'settings' && adminSettingsAuthorized) {
+      setAdminSettingsAuthorized(false);
+    }
+  }, [view, adminSettingsAuthorized]);
 
   // Interactive CSV Field Mapper State
   const [csvMapperTarget, setCsvMapperTarget] = useState<CsvImportTarget>('donors');
@@ -886,7 +892,7 @@ export const App: React.FC = () => {
         ],
       },
       {
-        label: 'Output & Settings',
+        label: 'Output & Reports',
         items: [
           {
             id: 'reports',
@@ -897,11 +903,6 @@ export const App: React.FC = () => {
             id: 'labels',
             title: 'Mailing Labels & Env.',
             icon: <Tag className="w-4 h-4" />,
-          },
-          {
-            id: 'settings',
-            title: 'Organization Settings',
-            icon: <Settings className="w-4 h-4" />,
           },
         ],
       },
@@ -1275,7 +1276,7 @@ export const App: React.FC = () => {
             />
           )}
 
-          {view === 'settings' && (
+          {view === 'settings' && adminSettingsAuthorized && (
             <SettingsView
               org={org}
               appInfo={appInfo}
@@ -1287,10 +1288,14 @@ export const App: React.FC = () => {
               onBackupDb={handleBackupDb}
               onExportJsonArchive={handleExportJsonArchive}
               onNavigate={setView}
+              onBackToAdmin={() => {
+                setAdminSettingsAuthorized(false);
+                setView('admin');
+              }}
             />
           )}
 
-          {view === 'admin' && (
+          {(view === 'admin' || (view === 'settings' && !adminSettingsAuthorized)) && (
             <AdminConsoleView
               adminStatus={adminStatus}
               appInfo={appInfo}
@@ -1306,6 +1311,10 @@ export const App: React.FC = () => {
                 setCsvMapperTarget('donors');
                 setCsvMapperPreview(null);
                 setView('csv-mapper');
+              }}
+              onOpenOrganizationSettings={() => {
+                setAdminSettingsAuthorized(true);
+                setView('settings');
               }}
               onAfterZeroOut={async () => {
                 setView('dashboard');

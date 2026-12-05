@@ -63,12 +63,6 @@ export function buildApplicationMenu(
           click: () => send({ type: 'action', action: 'print' }),
         },
         { type: 'separator' },
-        {
-          label: 'Organization & Receipt Settings',
-          accelerator: 'CmdOrCtrl+,',
-          click: () => send({ type: 'navigate', view: 'settings' }),
-        },
-        { type: 'separator' },
         { role: 'quit', label: 'Exit DonorBuilder' },
       ],
     },
@@ -206,60 +200,9 @@ export function buildApplicationMenu(
       label: '&Administration',
       submenu: [
         {
-          label: 'Administrator Console (Protected)...',
+          label: 'Administrator Console',
           accelerator: 'CmdOrCtrl+Shift+A',
           click: () => send({ type: 'navigate', view: 'admin' }),
-        },
-        { type: 'separator' },
-        {
-          label: 'Import Data Wizard (CSV / JSON / SQLite)...',
-          accelerator: 'CmdOrCtrl+I',
-          click: () => send({ type: 'modal', modal: 'import-center' }),
-        },
-        {
-          label: 'CSV Field Mapper & Import...',
-          click: () => send({ type: 'navigate', view: 'csv-mapper' }),
-        },
-        {
-          label: 'Direct CSV / JSON Imports',
-          submenu: [
-            {
-              label: 'Import Donations CSV...',
-              click: () => send({ type: 'action', action: 'import-donations-csv' }),
-            },
-            {
-              label: 'Import Grantors & Grants CSV...',
-              click: () => send({ type: 'action', action: 'import-grants-csv' }),
-            },
-            { type: 'separator' },
-            {
-              label: 'Import Organization JSON Archive...',
-              click: () => send({ type: 'action', action: 'import-json-archive' }),
-            },
-          ],
-        },
-        {
-          label: 'Export Data',
-          submenu: [
-            {
-              label: 'Export Donations CSV...',
-              click: () => send({ type: 'action', action: 'export-donations-csv' }),
-            },
-            {
-              label: 'Export Grants & Applications CSV...',
-              click: () => send({ type: 'action', action: 'export-grants-csv' }),
-            },
-            { type: 'separator' },
-            {
-              label: 'Export Full Organization JSON Archive...',
-              click: () => send({ type: 'action', action: 'export-json-archive' }),
-            },
-          ],
-        },
-        { type: 'separator' },
-        {
-          label: 'Zero Out App for New Organization (Admin Only)...',
-          click: () => send({ type: 'modal', modal: 'admin-zero-out' }),
         },
       ],
     },

@@ -16,6 +16,7 @@ import {
   Download,
   Trash2,
   FileSpreadsheet,
+  Building2,
 } from 'lucide-react';
 import type { AdminStatus } from '../../shared/types';
 import type { AppInfo } from '../api';
@@ -33,6 +34,7 @@ export const AdminConsoleView: React.FC<{
   onImportCommunityCsv: () => Promise<void>;
   onExportCommunityCsv: () => Promise<void>;
   onOpenCsvMapper?: () => void;
+  onOpenOrganizationSettings: () => void;
   onAfterZeroOut: () => Promise<void>;
   onAfterRestoreOrSeed: () => Promise<void>;
   onRefreshAdminStatus: () => Promise<void>;
@@ -48,6 +50,7 @@ export const AdminConsoleView: React.FC<{
   onImportCommunityCsv,
   onExportCommunityCsv,
   onOpenCsvMapper,
+  onOpenOrganizationSettings,
   onAfterZeroOut,
   onAfterRestoreOrSeed,
   onRefreshAdminStatus,
@@ -275,6 +278,27 @@ export const AdminConsoleView: React.FC<{
           >
             <Lock className="w-3.5 h-3.5" />
             Lock Admin Console
+          </button>
+        </div>
+
+        {/* Organization & Tax Receipt Settings (Admin Protected) */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Building2 className="w-4 h-4 text-emerald-600" />
+              Organization &amp; Tax Receipt Settings
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Edit organization legal name, EIN, return mailing address, signatory, and IRS 501(c)(3) acknowledgment letter templates.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenOrganizationSettings}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shadow-xs shrink-0"
+          >
+            <Building2 className="w-4 h-4" />
+            Edit Organization Settings...
           </button>
         </div>
 

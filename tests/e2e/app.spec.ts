@@ -58,9 +58,7 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
       const adminItem = m?.items.find((i) => i.label.includes('Administration'));
       return adminItem?.submenu?.items.map((it) => it.label) ?? [];
     });
-    expect(adminSubmenuLabels).toContain('Import Data Wizard (CSV / JSON / SQLite)...');
-    expect(adminSubmenuLabels).toContain('Direct CSV / JSON Imports');
-    expect(adminSubmenuLabels).toContain('Export Data');
+    expect(adminSubmenuLabels).toEqual(['Administrator Console']);
 
     // 2. Brand-new database opens 100% EMPTY at Welcome & Import Screen!
     await expect(
