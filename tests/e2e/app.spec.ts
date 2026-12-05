@@ -6,12 +6,12 @@ import path from 'node:path';
 const ARTIFACT_SHOTS_DIR =
   process.env.HABITATTRACK_SCREENSHOT_DIR ||
   process.env.DONORTRACK_SCREENSHOT_DIR ||
-  path.join(os.tmpdir(), 'habitat-track-e2e-screenshots');
+  path.join(os.tmpdir(), 'donorbuilder-e2e-screenshots');
 
 test('Empty-database import onboarding, Admin-protected zero-out, and full GUI workflow', async () => {
   fs.mkdirSync(ARTIFACT_SHOTS_DIR, { recursive: true });
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'habitat-track-e2e-'));
-  const dbPath = path.join(tmpDir, 'e2e-habitat-track.sqlite');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'donorbuilder-e2e-'));
+  const dbPath = path.join(tmpDir, 'e2e-donorbuilder.sqlite');
 
   const cleanEnv = { ...process.env };
   delete cleanEnv.ELECTRON_RUN_AS_NODE;
@@ -64,7 +64,7 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
 
     // 2. Brand-new database opens 100% EMPTY at Welcome & Import Screen!
     await expect(
-      page.getByRole('heading', { name: 'Welcome to Habitat-Track' })
+      page.getByRole('heading', { name: 'Welcome to DonorBuilder' })
     ).toBeVisible();
     await expect(
       page.getByText(/Empty Database Ready • 0 Donors • 0 Donations • 0 Grants/i)
@@ -211,7 +211,7 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
       .click();
 
     await expect(
-      page.getByRole('heading', { name: 'Welcome to Habitat-Track' })
+      page.getByRole('heading', { name: 'Welcome to DonorBuilder' })
     ).toBeVisible();
     await expect(
       page.getByText(/Empty Database Ready • 0 Donors • 0 Donations • 0 Grants/i)
@@ -409,7 +409,7 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
 });
 
 test('View menu zoom controls adjust zoomFactor, sync menu checkmarks, and persist across restarts', async () => {
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'habitat-track-zoom-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'donorbuilder-zoom-'));
   const userDataDir = path.join(tmpDir, 'userdata');
   const dbPath = path.join(tmpDir, 'e2e-zoom.sqlite');
 

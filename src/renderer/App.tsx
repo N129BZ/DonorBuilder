@@ -178,7 +178,7 @@ export const App: React.FC = () => {
       setCommunityContacts(communityData);
       setInitialLoaded(true);
     } catch (err) {
-      console.error('Habitat-Track refreshAll error:', err);
+      console.error('DonorBuilder refreshAll error:', err);
       notify('error', `Failed to load data: ${(err as Error).message}`);
       setInitialLoaded(true);
     }
@@ -193,7 +193,7 @@ export const App: React.FC = () => {
   }, [refreshAll]);
 
   useEffect(() => {
-    api.getZoomFactor().then(setZoomFactor).catch(() => {});
+    api.getZoomFactor().then(setZoomFactor).catch(() => { });
     return api.onZoomChanged(setZoomFactor);
   }, []);
 
@@ -256,7 +256,7 @@ export const App: React.FC = () => {
         d.last_donation_date,
       ])
     );
-    const res = await api.saveCsvFile('Habitat-Track-Donors.csv', csv);
+    const res = await api.saveCsvFile('DonorBuilder-Donors.csv', csv);
     if (!res.canceled && res.filePath) {
       notify('success', `Exported ${donors.length} donors to ${res.filePath}`);
     }
@@ -295,7 +295,7 @@ export const App: React.FC = () => {
         dn.thank_you_method,
       ])
     );
-    const res = await api.saveCsvFile('Habitat-Track-Donations.csv', csv);
+    const res = await api.saveCsvFile('DonorBuilder-Donations.csv', csv);
     if (!res.canceled && res.filePath) {
       notify('success', `Exported ${donations.length} donations to ${res.filePath}`);
     }
@@ -332,7 +332,7 @@ export const App: React.FC = () => {
         g.next_report_due_date,
       ])
     );
-    const res = await api.saveCsvFile('Habitat-Track-Grants.csv', csv);
+    const res = await api.saveCsvFile('DonorBuilder-Grants.csv', csv);
     if (!res.canceled && res.filePath) {
       notify('success', `Exported ${grants.length} grant records to ${res.filePath}`);
     }
@@ -378,8 +378,7 @@ export const App: React.FC = () => {
           setView('donors');
           notify(
             'success',
-            `Imported ${res.donorsImported} donor(s)${
-              res.skipped ? ` (${res.skipped} row(s) skipped)` : ''
+            `Imported ${res.donorsImported} donor(s)${res.skipped ? ` (${res.skipped} row(s) skipped)` : ''
             }`
           );
         } else {
@@ -391,8 +390,7 @@ export const App: React.FC = () => {
           setView('community');
           notify(
             'success',
-            `Imported ${count} community contact(s)${
-              res.skipped ? ` (${res.skipped} row(s) skipped)` : ''
+            `Imported ${count} community contact(s)${res.skipped ? ` (${res.skipped} row(s) skipped)` : ''
             }`
           );
         } else {
@@ -472,7 +470,7 @@ export const App: React.FC = () => {
         c.notes,
       ])
     );
-    const res = await api.saveCsvFile('Habitat-Track-Community-Directory.csv', csv);
+    const res = await api.saveCsvFile('DonorBuilder-Community-Directory.csv', csv);
     if (!res.canceled) {
       notify('success', `Exported ${communityContacts.length} community contact(s) to ${res.filePath}`);
     }
@@ -522,7 +520,7 @@ export const App: React.FC = () => {
 
   const handleExportPdf = useCallback(
     async (
-      filename = `Habitat-Track-${view}.pdf`,
+      filename = `DonorBuilder-${view}.pdf`,
       options?: { landscape?: boolean; noMargins?: boolean }
     ) => {
       try {
@@ -746,7 +744,7 @@ export const App: React.FC = () => {
   if (!initialLoaded) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
-        Opening Habitat-Track database...
+        Opening DonorBuilder database...
       </div>
     );
   }
@@ -823,102 +821,102 @@ export const App: React.FC = () => {
       badge?: number;
     }>;
   }> = [
-    {
-      label: 'Overview',
-      items: [
-        {
-          id: 'dashboard',
-          title: 'Dashboard',
-          icon: <LayoutDashboard className="w-4 h-4" />,
-        },
-      ],
-    },
-    {
-      label: 'Donors & Stewardship',
-      items: [
-        {
-          id: 'donors',
-          title: 'Donors Directory',
-          icon: <Users className="w-4 h-4" />,
-          badge: donors.length,
-        },
-        {
-          id: 'donations',
-          title: 'Donations Ledger',
-          icon: <HeartHandshake className="w-4 h-4" />,
-        },
-        {
-          id: 'thank-yous',
-          title: 'Thank-You Letters',
-          icon: <MailCheck className="w-4 h-4" />,
-          badge: pendingThankYous > 0 ? pendingThankYous : undefined,
-        },
-        {
-          id: 'funds',
-          title: 'Funds & Campaigns',
-          icon: <FolderKanban className="w-4 h-4" />,
-        },
-      ],
-    },
-    {
-      label: 'Grants Management',
-      items: [
-        {
-          id: 'grantors',
-          title: 'Grantors',
-          icon: <Landmark className="w-4 h-4" />,
-          badge: grantors.length,
-        },
-        {
-          id: 'grants',
-          title: 'Grants & Proposals',
-          icon: <Award className="w-4 h-4" />,
-          badge: grants.length,
-        },
-      ],
-    },
-    {
-      label: 'Community & Outreach',
-      items: [
-        {
-          id: 'community',
-          title: 'Community Directory',
-          icon: <Building2 className="w-4 h-4" />,
-          badge: communityContacts.length,
-        },
-      ],
-    },
-    {
-      label: 'Output & Settings',
-      items: [
-        {
-          id: 'reports',
-          title: 'Reports & Tax Statements',
-          icon: <FileBarChart2 className="w-4 h-4" />,
-        },
-        {
-          id: 'labels',
-          title: 'Mailing Labels & Env.',
-          icon: <Tag className="w-4 h-4" />,
-        },
-        {
-          id: 'settings',
-          title: 'Organization Settings',
-          icon: <Settings className="w-4 h-4" />,
-        },
-      ],
-    },
-    {
-      label: 'Administration (Restricted)',
-      items: [
-        {
-          id: 'admin',
-          title: 'Admin Console',
-          icon: <ShieldAlert className="w-4 h-4" />,
-        },
-      ],
-    },
-  ];
+      {
+        label: 'Overview',
+        items: [
+          {
+            id: 'dashboard',
+            title: 'Dashboard',
+            icon: <LayoutDashboard className="w-4 h-4" />,
+          },
+        ],
+      },
+      {
+        label: 'Donors & Stewardship',
+        items: [
+          {
+            id: 'donors',
+            title: 'Donors Directory',
+            icon: <Users className="w-4 h-4" />,
+            badge: donors.length,
+          },
+          {
+            id: 'donations',
+            title: 'Donations Ledger',
+            icon: <HeartHandshake className="w-4 h-4" />,
+          },
+          {
+            id: 'thank-yous',
+            title: 'Thank-You Letters',
+            icon: <MailCheck className="w-4 h-4" />,
+            badge: pendingThankYous > 0 ? pendingThankYous : undefined,
+          },
+          {
+            id: 'funds',
+            title: 'Funds & Campaigns',
+            icon: <FolderKanban className="w-4 h-4" />,
+          },
+        ],
+      },
+      {
+        label: 'Grants Management',
+        items: [
+          {
+            id: 'grantors',
+            title: 'Grantors',
+            icon: <Landmark className="w-4 h-4" />,
+            badge: grantors.length,
+          },
+          {
+            id: 'grants',
+            title: 'Grants & Proposals',
+            icon: <Award className="w-4 h-4" />,
+            badge: grants.length,
+          },
+        ],
+      },
+      {
+        label: 'Community & Outreach',
+        items: [
+          {
+            id: 'community',
+            title: 'Community Directory',
+            icon: <Building2 className="w-4 h-4" />,
+            badge: communityContacts.length,
+          },
+        ],
+      },
+      {
+        label: 'Output & Settings',
+        items: [
+          {
+            id: 'reports',
+            title: 'Reports & Tax Statements',
+            icon: <FileBarChart2 className="w-4 h-4" />,
+          },
+          {
+            id: 'labels',
+            title: 'Mailing Labels & Env.',
+            icon: <Tag className="w-4 h-4" />,
+          },
+          {
+            id: 'settings',
+            title: 'Organization Settings',
+            icon: <Settings className="w-4 h-4" />,
+          },
+        ],
+      },
+      {
+        label: 'Administration (Restricted)',
+        items: [
+          {
+            id: 'admin',
+            title: 'Admin Console',
+            icon: <ShieldAlert className="w-4 h-4" />,
+          },
+        ],
+      },
+    ];
 
   return (
     <div
@@ -935,7 +933,7 @@ export const App: React.FC = () => {
           </div>
           <div className="min-w-0">
             <div className="font-bold text-white text-sm tracking-tight truncate">
-              Habitat-Track
+              DonorBuilder
             </div>
             <div className="text-[11px] text-emerald-400 font-medium truncate">
               Donor CRM &amp; Grant Management
@@ -962,13 +960,12 @@ export const App: React.FC = () => {
                         setHighlightAdminZeroOut(false);
                         setView(item.id);
                       }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${
-                        active
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition ${active
                           ? isAdminItem
                             ? 'bg-rose-600 text-white shadow-xs'
                             : 'bg-emerald-600 text-white shadow-xs'
                           : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                      }`}
+                        }`}
                     >
                       <span className="flex items-center gap-2.5">
                         {item.icon}
@@ -976,13 +973,12 @@ export const App: React.FC = () => {
                       </span>
                       {item.badge !== undefined && (
                         <span
-                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            isAmberBadge
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isAmberBadge
                               ? 'bg-amber-400 text-amber-950'
                               : active
-                              ? 'bg-emerald-700 text-emerald-100'
-                              : 'bg-slate-800 text-slate-400'
-                          }`}
+                                ? 'bg-emerald-700 text-emerald-100'
+                                : 'bg-slate-800 text-slate-400'
+                            }`}
                         >
                           {item.badge}
                         </span>
@@ -1406,14 +1402,14 @@ export const App: React.FC = () => {
       {/* About & Shortcuts Modal */}
       <Modal
         open={aboutOpen}
-        title="About Habitat-Track — Donation & Grant Management"
+        title="About DonorBuilder — Donation & Grant Management"
         subtitle="Desktop software for Linux and Windows"
         maxWidthClass="max-w-lg"
         onClose={() => setAboutOpen(false)}
       >
         <div className="space-y-4 text-xs text-slate-600 leading-relaxed">
           <p>
-            <strong>Habitat-Track</strong> provides 100% offline, self-contained stewardship tracking
+            <strong>DonorBuilder</strong> provides 100% offline, self-contained stewardship tracking
             for non-profit organizations — powered by an embedded Chromium GUI and built-in SQLite
             database with zero reliance on external web browsers or cloud servers.
           </p>

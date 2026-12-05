@@ -69,7 +69,7 @@ export function buildApplicationMenu(
           click: () => send({ type: 'navigate', view: 'settings' }),
         },
         { type: 'separator' },
-        { role: 'quit', label: 'Exit Habitat-Track' },
+        { role: 'quit', label: 'Exit DonorBuilder' },
       ],
     },
     {
@@ -267,7 +267,7 @@ export function buildApplicationMenu(
       label: '&Help',
       submenu: [
         {
-          label: 'About Habitat-Track & User Guide',
+          label: 'About DonorBuilder & User Guide',
           click: () => send({ type: 'modal', modal: 'about' }),
         },
         {

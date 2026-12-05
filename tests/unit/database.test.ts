@@ -18,7 +18,7 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
   let db: DonorDatabase;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'habitat-track-unit-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'donorbuilder-unit-'));
     dbPath = path.join(tmpDir, 'test.sqlite');
     db = new DonorDatabase(dbPath);
   });

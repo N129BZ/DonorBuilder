@@ -83,7 +83,7 @@ export const ReportsView: React.FC<{
 
   const handleExportActiveCsv = async () => {
     if (!bundle) return;
-    let filename = `Habitat-Track-Report-${activeTab}.csv`;
+    let filename = `DonorBuilder-Report-${activeTab}.csv`;
     let csv = '';
 
     if (activeTab === 'financial') {
@@ -244,7 +244,7 @@ export const ReportsView: React.FC<{
           </button>
           <button
             type="button"
-            onClick={() => onExportPdf(`Habitat-Track-Report-${activeTab}.pdf`)}
+            onClick={() => onExportPdf(`DonorBuilder-Report-${activeTab}.pdf`)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
           >
             <FileDown className="w-4 h-4" />
@@ -275,11 +275,10 @@ export const ReportsView: React.FC<{
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id as ReportTab)}
-              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${
-                activeTab === t.id
+              className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition ${activeTab === t.id
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               {t.label}
             </button>
@@ -734,9 +733,8 @@ export const ReportsView: React.FC<{
             taxStatements.map((stmt, idx) => (
               <div
                 key={stmt.donor.id}
-                className={`bg-white rounded-xl border border-slate-300 p-8 shadow-xs max-w-3xl mx-auto space-y-6 ${
-                  idx < taxStatements.length - 1 ? 'print-page-break' : ''
-                }`}
+                className={`bg-white rounded-xl border border-slate-300 p-8 shadow-xs max-w-3xl mx-auto space-y-6 ${idx < taxStatements.length - 1 ? 'print-page-break' : ''
+                  }`}
               >
                 <div className="border-b-2 border-emerald-800 pb-4 flex justify-between items-start">
                   <div>

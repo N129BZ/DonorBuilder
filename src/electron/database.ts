@@ -759,8 +759,8 @@ export class DonorDatabase {
           statusRaw === 'inactive'
             ? 'Inactive'
             : statusRaw === 'deceased'
-            ? 'Deceased'
-            : 'Active';
+              ? 'Deceased'
+              : 'Active';
         this.createDonor({
           donor_type: parsed.donor_type,
           title: parsed.title,
@@ -2324,8 +2324,8 @@ export class DonorDatabase {
           statusRaw === 'unsubscribed'
             ? 'Unsubscribed'
             : statusRaw === 'inactive'
-            ? 'Inactive'
-            : 'Active';
+              ? 'Inactive'
+              : 'Active';
 
         this.createCommunityContact({
           organization_name: orgName,
@@ -2381,14 +2381,14 @@ export class DonorDatabase {
     if (!fs.existsSync(sourcePath)) {
       throw new Error(`Backup file not found: ${sourcePath}`);
     }
-    // Validate that sourcePath is a valid SQLite Habitat-Track database
+    // Validate that sourcePath is a valid SQLite DonorBuilder database
     const checkDb = new DatabaseSync(sourcePath, { open: true });
     try {
       const tbl = checkDb
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='donors'")
         .get() as { name?: string } | undefined;
       if (!tbl?.name) {
-        throw new Error('Selected file is not a valid Habitat-Track database.');
+        throw new Error('Selected file is not a valid DonorBuilder database.');
       }
     } finally {
       checkDb.close();
@@ -2934,7 +2934,7 @@ export class DonorDatabase {
 
   public exportJsonArchive(): string {
     const payload = {
-      format: 'habitat-track-archive-v1',
+      format: 'donorbuilder-archive-v1',
       exportedAt: new Date().toISOString(),
       orgSettings: this.getOrgSettings(),
       funds: this.listFunds(),

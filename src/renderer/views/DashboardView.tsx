@@ -97,7 +97,7 @@ export const DashboardView: React.FC<{
               Empty Database Ready — Import Your Existing Records or Start Entering Gifts
             </p>
             <p className="text-xs text-emerald-800 mt-0.5">
-              Bring in Donors CSV, Donations CSV, Grantors/Grants CSV, or a full Habitat-Track JSON archive anytime.
+              Bring in Donors CSV, Donations CSV, Grantors/Grants CSV, or a full DonorBuilder JSON archive anytime.
             </p>
           </div>
           <button
@@ -164,9 +164,8 @@ export const DashboardView: React.FC<{
         <StatCard
           label="Grants Awarded / Received"
           value={formatCurrency(summary.totalGrantsReceivedAllTime, sym)}
-          subtext={`Awarded: ${formatCurrency(summary.totalGrantsAwardedAllTime, sym)} across ${
-            summary.grantorsCount
-          } grantors`}
+          subtext={`Awarded: ${formatCurrency(summary.totalGrantsAwardedAllTime, sym)} across ${summary.grantorsCount
+            } grantors`}
           icon={<Award className="w-5 h-5" />}
           accentClass="bg-indigo-100 text-indigo-700"
           onClick={() => onNavigate('grants')}
@@ -382,10 +381,10 @@ export const DashboardView: React.FC<{
                     const keyLabel = g.next_report_due_date
                       ? 'Report Due'
                       : g.application_deadline
-                      ? 'Deadline'
-                      : g.loi_due_date
-                      ? 'LOI Due'
-                      : '';
+                        ? 'Deadline'
+                        : g.loi_due_date
+                          ? 'LOI Due'
+                          : '';
                     return (
                       <tr key={g.id} className="hover:bg-slate-50/80">
                         <td className="px-4 py-2.5">

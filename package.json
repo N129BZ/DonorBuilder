@@ -1,13 +1,13 @@
 {
-  "name": "habitat-track",
-  "productName": "Habitat-Track",
+  "name": "donorbuilder",
+  "productName": "DonorBuilder",
   "version": "1.0.0",
   "description": "Self-contained Non-Profit Donor, Donation, Grantor, Grant & Mailing Management System",
-  "homepage": "https://habitat-track.org",
-  "desktopName": "habitat-track.desktop",
+  "homepage": "https://donorbuilder.org",
+  "desktopName": "donorbuilder.desktop",
   "author": {
-    "name": "Habitat-Track Non-Profit Software",
-    "email": "support@habitat-track.org"
+    "name": "DonorBuilder Non-Profit Software",
+    "email": "support@donorbuilder.org"
   },
   "license": "MIT",
   "main": "dist-electron/electron/main.js",
@@ -48,9 +48,9 @@
     "wait-on": "^8.0.3"
   },
   "build": {
-    "appId": "org.habitat-track.desktop",
-    "productName": "Habitat-Track",
-    "copyright": "Copyright © 2026 Habitat-Track Non-Profit Systems",
+    "appId": "org.donorbuilder.desktop",
+    "productName": "DonorBuilder",
+    "copyright": "Copyright © 2026 DonorBuilder Non-Profit Systems",
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -80,11 +80,11 @@
           ]
         }
       ],
-      "maintainer": "Habitat-Track <support@habitat-track.org>",
+      "maintainer": "DonorBuilder <support@donorbuilder.org>",
       "desktop": {
         "entry": {
-          "StartupWMClass": "habitat-track",
-          "Keywords": "habitat;donor;nonprofit;charity;grants;donations;crm;labels;"
+          "StartupWMClass": "donorbuilder",
+          "Keywords": "donorbuilder;donor;nonprofit;charity;grants;donations;crm;labels;"
         }
       }
     },
@@ -118,7 +118,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Habitat-Track"
+      "shortcutName": "DonorBuilder"
     }
   },
   "allowScripts": {

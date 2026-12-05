@@ -116,9 +116,9 @@ export const CommunityContactFormModal: React.FC<{
 
   const isValid = Boolean(
     form.organization_name.trim() ||
-      form.first_name.trim() ||
-      form.last_name.trim() ||
-      form.email.trim()
+    form.first_name.trim() ||
+    form.last_name.trim() ||
+    form.email.trim()
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -507,7 +507,7 @@ export const CommunityDirectoryView: React.FC<{
         c.tags,
       ])
     );
-    const res = await api.saveCsvFile('Habitat-Track-Newsletter-Emails.csv', csv);
+    const res = await api.saveCsvFile('DonorBuilder-Newsletter-Emails.csv', csv);
     if (!res.canceled) {
       onNotify(
         'success',
@@ -721,13 +721,12 @@ export const CommunityDirectoryView: React.FC<{
                       </td>
                       <td className="py-3 px-4">
                         <span
-                          className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${
-                            c.status === 'Active'
+                          className={`inline-flex px-2 py-0.5 rounded-full text-xs font-semibold ${c.status === 'Active'
                               ? 'bg-emerald-100 text-emerald-800'
                               : c.status === 'Unsubscribed'
-                              ? 'bg-amber-100 text-amber-800'
-                              : 'bg-slate-100 text-slate-600'
-                          }`}
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
                         >
                           {c.status}
                         </span>

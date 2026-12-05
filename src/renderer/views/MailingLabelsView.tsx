@@ -131,19 +131,19 @@ export const MailingLabelsView: React.FC<{
   const [showGuidesOnScreen, setShowGuidesOnScreen] = useState(true);
   const [fontSizePt, setFontSizePt] = useState<number>(() => {
     const saved = Number(
-      localStorage.getItem('habitat-track_label_font_pt') ||
+      localStorage.getItem('donorbuilder_label_font_pt') ||
       localStorage.getItem('donortrack_label_font_pt')
     );
     return saved >= 6 && saved <= 20 ? saved : 9.5;
   });
   const [wrapLongLines, setWrapLongLines] = useState<boolean>(() => {
     return (
-      localStorage.getItem('habitat-track_label_wrap') === '1' ||
+      localStorage.getItem('donorbuilder_label_wrap') === '1' ||
       localStorage.getItem('donortrack_label_wrap') === '1'
     );
   });
   const [boldFirstLine, setBoldFirstLine] = useState<boolean>(() => {
-    const saved = localStorage.getItem('habitat-track_label_bold_line1');
+    const saved = localStorage.getItem('donorbuilder_label_bold_line1');
     return saved === null ? true : saved === '1';
   });
 
@@ -156,7 +156,7 @@ export const MailingLabelsView: React.FC<{
 
   const loadCalibration = (id: LabelPresetId): PositionCalibration => {
     try {
-      const raw = localStorage.getItem(`habitat-track_label_pos_${id}`);
+      const raw = localStorage.getItem(`donorbuilder_label_pos_${id}`);
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<PositionCalibration>;
         return {
@@ -206,7 +206,7 @@ export const MailingLabelsView: React.FC<{
             ? clampOffset(patch.horizontalOffsetIn)
             : prev.horizontalOffsetIn,
       };
-      localStorage.setItem(`habitat-track_label_pos_${presetId}`, JSON.stringify(next));
+      localStorage.setItem(`donorbuilder_label_pos_${presetId}`, JSON.stringify(next));
       return next;
     });
   };
@@ -214,7 +214,7 @@ export const MailingLabelsView: React.FC<{
   const updateFontSize = (nextPt: number) => {
     const clamped = Math.round(Math.min(18, Math.max(6, nextPt)) * 2) / 2;
     setFontSizePt(clamped);
-    localStorage.setItem('habitat-track_label_font_pt', String(clamped));
+    localStorage.setItem('donorbuilder_label_font_pt', String(clamped));
   };
 
   const [recipients, setRecipients] = useState<MailingRecipient[]>([]);
@@ -726,7 +726,7 @@ export const MailingLabelsView: React.FC<{
               onChange={(e) => {
                 setBoldFirstLine(e.target.checked);
                 localStorage.setItem(
-                  'habitat-track_label_bold_line1',
+                  'donorbuilder_label_bold_line1',
                   e.target.checked ? '1' : '0'
                 );
               }}
@@ -740,7 +740,7 @@ export const MailingLabelsView: React.FC<{
               checked={wrapLongLines}
               onChange={(e) => {
                 setWrapLongLines(e.target.checked);
-                localStorage.setItem('habitat-track_label_wrap', e.target.checked ? '1' : '0');
+                localStorage.setItem('donorbuilder_label_wrap', e.target.checked ? '1' : '0');
               }}
               className="rounded border-slate-300 text-emerald-600"
             />
@@ -792,8 +792,8 @@ export const MailingLabelsView: React.FC<{
                     type="button"
                     onClick={() => toggleRecipient(r.key)}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs border transition ${included
-                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-medium'
-                        : 'bg-slate-50 border-slate-200 text-slate-400 line-through'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-medium'
+                      : 'bg-slate-50 border-slate-200 text-slate-400 line-through'
                       }`}
                   >
                     {included ? (
@@ -917,8 +917,8 @@ export const MailingLabelsView: React.FC<{
                           boxSizing: 'border-box',
                         }}
                         className={`px-3 flex flex-col ${alignJustifyClass} overflow-x-hidden text-slate-900 ${showGuidesOnScreen
-                            ? 'border border-dashed border-slate-200 print:border-transparent'
-                            : ''
+                          ? 'border border-dashed border-slate-200 print:border-transparent'
+                          : ''
                           }`}
                       >
                         {rec && (

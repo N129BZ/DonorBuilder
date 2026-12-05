@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b4f9f" />
+      <stop offset="100%" stop-color="#063166" />
+    </linearGradient>
+    <linearGradient id="coin-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f7d358" />
+      <stop offset="100%" stop-color="#d49b1a" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Square App Background -->
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="url(#bg-grad)" />
+
+  <!-- White House Silhouette -->
+  <path d="M128 46 L212 118 H186 V196 C186 202.6 180.6 208 174 208 H82 C75.4 208 70 202.6 70 196 V118 H44 L128 46 Z" fill="#ffffff" />
+
+  <!-- Sage Green Heart -->
+  <path d="M128 148 C128 148 96 127 96 107 C96 96.5 104.5 89 114 89 C120.5 89 125.5 92.5 128 97 C130.5 92.5 135.5 89 142 89 C151.5 89 160 96.5 160 107 C160 127 128 148 128 148 Z" fill="#77b885" />
+
+  <!-- Gold Donation Coin -->
+  <circle cx="128" cy="186" r="24" fill="url(#coin-grad)" stroke="#ffffff" stroke-width="4" />
+  <circle cx="128" cy="186" r="17" fill="none" stroke="#b8810e" stroke-width="1.5" />
+
+  <!-- Upward Arrow / Roof Peak Inside Coin -->
+  <path d="M128 176 L137 192 L128 188 L119 192 Z" fill="#9e6d08" />
+</svg>
+
