@@ -48,6 +48,9 @@
     "wait-on": "^8.0.3"
   },
   "build": {
+    "toolsets": {
+      "appimage": "1.0.3"
+    },
     "appId": "org.donorbuilder.desktop",
     "productName": "DonorBuilder",
     "copyright": "Copyright © 2026 DonorBuilder Non-Profit Systems",
