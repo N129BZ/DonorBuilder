@@ -1,6 +1,8 @@
 import type {
   AdminStatus,
   AnnualTaxStatement,
+  CommunityContact,
+  CommunityContactInput,
   DashboardSummary,
   Donation,
   DonationInput,
@@ -37,6 +39,7 @@ export interface AppInfo {
     grantors: number;
     grants: number;
     funds: number;
+    communityContacts: number;
   };
 }
 
@@ -60,6 +63,7 @@ export interface DonorApi {
   importDonorsCsvDialog(sourcePath?: string): Promise<ImportSummary>;
   importDonationsCsvDialog(sourcePath?: string): Promise<ImportSummary>;
   importGrantsCsvDialog(sourcePath?: string): Promise<ImportSummary>;
+  importCommunityCsvDialog(sourcePath?: string): Promise<ImportSummary>;
   exportJsonArchiveDialog(
     targetPath?: string
   ): Promise<{ canceled: boolean; filePath?: string }>;
@@ -159,6 +163,20 @@ export interface DonorApi {
   createGrantPayment(input: GrantPaymentInput): Promise<GrantPayment>;
   deleteGrantPayment(id: number): Promise<void>;
 
+  listCommunityContacts(filters?: {
+    search?: string;
+    category?: string;
+    status?: string;
+  }): Promise<CommunityContact[]>;
+  getCommunityContact(id: number): Promise<CommunityContact>;
+  createCommunityContact(input: CommunityContactInput): Promise<CommunityContact>;
+  updateCommunityContact(
+    id: number,
+    input: Partial<CommunityContactInput>
+  ): Promise<CommunityContact>;
+  deleteCommunityContact(id: number): Promise<void>;
+  promoteCommunityContactToDonor(id: number): Promise<Donor>;
+
   getDashboardSummary(): Promise<DashboardSummary>;
   getReportsBundle(
     startDate: string,
@@ -167,10 +185,11 @@ export interface DonorApi {
   ): Promise<ReportsBundle>;
   getAnnualTaxStatements(year: number, donorId?: number): Promise<AnnualTaxStatement[]>;
   getMailingRecipients(options: {
-    audience: 'donors' | 'grantors' | 'both';
+    audience: 'donors' | 'grantors' | 'both' | 'community' | 'all';
     respectMailOptIn?: boolean;
     onlyCompleteAddresses?: boolean;
     donorTier?: string;
+    communityCategory?: string;
     fundId?: number | null;
     donatedStartDate?: string;
     donatedEndDate?: string;
@@ -178,6 +197,10 @@ export interface DonorApi {
     onlyPendingThankYou?: boolean;
     nameFormat?: 'envelope' | 'full_name' | 'organization_first';
   }): Promise<MailingRecipient[]>;
+
+  getZoomFactor(): Promise<number>;
+  setZoomFactor(factor: number): Promise<number>;
+  onZoomChanged(callback: (factor: number) => void): () => void;
 
   onMenuCommand(callback: (cmd: MenuCommand) => void): () => void;
   onDatabaseChanged(callback: () => void): () => void;

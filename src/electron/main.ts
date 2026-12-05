@@ -3,10 +3,73 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { DonorDatabase } from './database';
 import { seedDemoData } from './seed';
-import { buildApplicationMenu } from './menu';
+import { buildApplicationMenu, type MenuZoomControls } from './menu';
 
 let mainWindow: BrowserWindow | null = null;
 let database: DonorDatabase | null = null;
+let currentZoomFactor = 1.0;
+
+const MIN_ZOOM_FACTOR = 0.75;
+const MAX_ZOOM_FACTOR = 2.5;
+
+function clampZoomFactor(factor: number): number {
+  if (!Number.isFinite(factor)) return 1.0;
+  return Math.round(Math.min(MAX_ZOOM_FACTOR, Math.max(MIN_ZOOM_FACTOR, factor)) * 100) / 100;
+}
+
+function getUiPreferencesPath(): string {
+  return path.join(app.getPath('userData'), 'ui-preferences.json');
+}
+
+function loadZoomPreference(): number {
+  try {
+    const raw = fs.readFileSync(getUiPreferencesPath(), 'utf-8');
+    const parsed = JSON.parse(raw) as { zoomFactor?: unknown };
+    if (typeof parsed.zoomFactor === 'number') {
+      return clampZoomFactor(parsed.zoomFactor);
+    }
+  } catch {
+    // Missing or unreadable preferences file defaults to 100%
+  }
+  return 1.0;
+}
+
+function saveZoomPreference(factor: number): void {
+  try {
+    const prefsPath = getUiPreferencesPath();
+    fs.mkdirSync(path.dirname(prefsPath), { recursive: true });
+    fs.writeFileSync(prefsPath, JSON.stringify({ zoomFactor: factor }, null, 2), 'utf-8');
+  } catch {
+    // Ignore persistence errors if userData is read-only
+  }
+}
+
+const zoomControls: MenuZoomControls = {
+  getZoomFactor: () => currentZoomFactor,
+  setZoomFactor: (factor: number) => {
+    applyZoomFactor(factor);
+  },
+  stepZoom: (delta: number) => {
+    applyZoomFactor(currentZoomFactor + delta);
+  },
+};
+
+function rebuildMenu(): void {
+  const menu = buildApplicationMenu(() => mainWindow, zoomControls);
+  Menu.setApplicationMenu(menu);
+}
+
+function applyZoomFactor(factor: number): number {
+  const clamped = clampZoomFactor(factor);
+  currentZoomFactor = clamped;
+  saveZoomPreference(clamped);
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.setZoomFactor(clamped);
+    mainWindow.webContents.send('view:zoom-changed', clamped);
+  }
+  rebuildMenu();
+  return clamped;
+}
 
 function resolveDatabasePath(): string {
   if (process.env.HABITATTRACK_DB_PATH) {
@@ -254,6 +317,25 @@ function registerIpcHandlers(): void {
     return { canceled: false, filePath: src, ...summary };
   });
 
+  ipcMain.handle('file:import-community-csv', async (_evt, sourcePath?: string) => {
+    const db = getDb();
+    let src = sourcePath;
+    if (!src) {
+      const res = await dialog.showOpenDialog(mainWindow!, {
+        title: 'Import Community Directory Contacts from CSV',
+        properties: ['openFile'],
+        filters: [{ name: 'CSV Files', extensions: ['csv', 'txt'] }],
+      });
+      if (res.canceled || !res.filePaths[0]) {
+        return { canceled: true };
+      }
+      src = res.filePaths[0];
+    }
+    const content = fs.readFileSync(src, 'utf8');
+    const summary = db.importCommunityContactsCsv(content);
+    return { canceled: false, filePath: src, ...summary };
+  });
+
   ipcMain.handle('file:export-json-archive', async (_evt, targetPath?: string) => {
     const db = getDb();
     let dest = targetPath;
@@ -317,32 +399,57 @@ function registerIpcHandlers(): void {
         }
         dest = res.filePath;
       }
-      const pdfBuffer = await mainWindow.webContents.printToPDF({
-        printBackground: true,
-        landscape: Boolean(options?.landscape),
-        pageSize: options?.pageSize || 'Letter',
-        preferCSSPageSize: true,
-        margins: options?.noMargins
-          ? { top: 0, bottom: 0, left: 0, right: 0 }
-          : undefined,
-      });
-      fs.mkdirSync(path.dirname(dest), { recursive: true });
-      fs.writeFileSync(dest, pdfBuffer);
-      return { canceled: false, filePath: dest, byteLength: pdfBuffer.byteLength };
+      const wasZoomed = Math.abs(currentZoomFactor - 1.0) >= 0.005;
+      if (wasZoomed) {
+        mainWindow.webContents.setZoomFactor(1.0);
+      }
+      try {
+        const pdfBuffer = await mainWindow.webContents.printToPDF({
+          printBackground: true,
+          landscape: Boolean(options?.landscape),
+          pageSize: options?.pageSize || 'Letter',
+          preferCSSPageSize: true,
+          margins: options?.noMargins
+            ? { top: 0, bottom: 0, left: 0, right: 0 }
+            : undefined,
+        });
+        fs.mkdirSync(path.dirname(dest), { recursive: true });
+        fs.writeFileSync(dest, pdfBuffer);
+        return { canceled: false, filePath: dest, byteLength: pdfBuffer.byteLength };
+      } finally {
+        if (wasZoomed && mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.setZoomFactor(currentZoomFactor);
+        }
+      }
     }
   );
 
   ipcMain.handle('file:print', async (_evt, options?: { noMargins?: boolean; landscape?: boolean }) => {
     if (!mainWindow || mainWindow.isDestroyed()) return { ok: false };
-    mainWindow.webContents.print({
-      printBackground: true,
-      landscape: Boolean(options?.landscape),
-      margins: options?.noMargins
-        ? { marginType: 'none' }
-        : { marginType: 'default' },
-    });
+    const wasZoomed = Math.abs(currentZoomFactor - 1.0) >= 0.005;
+    if (wasZoomed) {
+      mainWindow.webContents.setZoomFactor(1.0);
+    }
+    mainWindow.webContents.print(
+      {
+        printBackground: true,
+        landscape: Boolean(options?.landscape),
+        margins: options?.noMargins
+          ? { marginType: 'none' }
+          : { marginType: 'default' },
+      },
+      () => {
+        if (wasZoomed && mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.setZoomFactor(currentZoomFactor);
+        }
+      }
+    );
     return { ok: true };
   });
+
+  // View / Accessibility Zoom
+  ipcMain.handle('view:get-zoom', () => currentZoomFactor);
+  ipcMain.handle('view:set-zoom', (_e, factor: number) => applyZoomFactor(Number(factor)));
 
   // Organization Settings & Initial Onboarding
   ipcMain.handle('org:get', () => getDb().getOrgSettings());
@@ -403,6 +510,24 @@ function registerIpcHandlers(): void {
     getDb().deleteGrantPayment(id)
   );
 
+  // Community Directory
+  ipcMain.handle('community:list', (_e, filters) =>
+    getDb().listCommunityContacts(filters)
+  );
+  ipcMain.handle('community:get', (_e, id) => getDb().getCommunityContact(id));
+  ipcMain.handle('community:create', (_e, input) =>
+    getDb().createCommunityContact(input)
+  );
+  ipcMain.handle('community:update', (_e, id, input) =>
+    getDb().updateCommunityContact(id, input)
+  );
+  ipcMain.handle('community:delete', (_e, id) =>
+    getDb().deleteCommunityContact(id)
+  );
+  ipcMain.handle('community:promote-to-donor', (_e, id) =>
+    getDb().promoteCommunityContactToDonor(id)
+  );
+
   // Dashboard, Reports & Mailings
   ipcMain.handle('analytics:dashboard', () => getDb().getDashboardSummary());
   ipcMain.handle('reports:bundle', (_e, startDate, endDate, referenceYear) =>
@@ -434,8 +559,13 @@ function createWindow(): void {
     },
   });
 
-  const menu = buildApplicationMenu(() => mainWindow);
-  Menu.setApplicationMenu(menu);
+  rebuildMenu();
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.setZoomFactor(currentZoomFactor);
+    }
+  });
 
   const devServerUrl = process.env.VITE_DEV_SERVER_URL;
   if (devServerUrl) {
@@ -459,6 +589,7 @@ if (
 }
 
 app.whenReady().then(() => {
+  currentZoomFactor = loadZoomPreference();
   database = initDatabase();
   registerIpcHandlers();
   createWindow();

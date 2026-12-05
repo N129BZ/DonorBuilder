@@ -5,6 +5,10 @@ import path from 'node:path';
 import type {
   AdminStatus,
   AnnualTaxStatement,
+  CommunityCategory,
+  CommunityContact,
+  CommunityContactInput,
+  CommunityStatus,
   DashboardSummary,
   Donation,
   DonationInput,
@@ -87,10 +91,11 @@ function verifyPassphraseHash(passphrase: string, stored: string): boolean {
 }
 
 export interface MailingFilterOptions {
-  audience: 'donors' | 'grantors' | 'both';
+  audience: 'donors' | 'grantors' | 'both' | 'community' | 'all';
   respectMailOptIn?: boolean;
   onlyCompleteAddresses?: boolean;
   donorTier?: string;
+  communityCategory?: string;
   fundId?: number | null;
   donatedStartDate?: string;
   donatedEndDate?: string;
@@ -277,12 +282,38 @@ export class DonorDatabase {
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
 
+      CREATE TABLE IF NOT EXISTS community_contacts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        organization_name TEXT NOT NULL DEFAULT '',
+        first_name TEXT NOT NULL DEFAULT '',
+        last_name TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL DEFAULT '',
+        email TEXT NOT NULL DEFAULT '',
+        phone TEXT NOT NULL DEFAULT '',
+        address_line1 TEXT NOT NULL DEFAULT '',
+        address_line2 TEXT NOT NULL DEFAULT '',
+        city TEXT NOT NULL DEFAULT '',
+        state TEXT NOT NULL DEFAULT '',
+        postal_code TEXT NOT NULL DEFAULT '',
+        country TEXT NOT NULL DEFAULT 'USA',
+        category TEXT NOT NULL DEFAULT 'Chamber Member',
+        opt_in_email INTEGER NOT NULL DEFAULT 1,
+        opt_in_mail INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'Active',
+        tags TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
       CREATE INDEX IF NOT EXISTS idx_donations_donor_id ON donations(donor_id);
       CREATE INDEX IF NOT EXISTS idx_donations_date ON donations(donation_date);
       CREATE INDEX IF NOT EXISTS idx_donations_thank_you ON donations(thank_you_status);
       CREATE INDEX IF NOT EXISTS idx_grants_grantor_id ON grant_applications(grantor_id);
       CREATE INDEX IF NOT EXISTS idx_grants_status ON grant_applications(status);
       CREATE INDEX IF NOT EXISTS idx_grant_payments_grant_id ON grant_payments(grant_id);
+      CREATE INDEX IF NOT EXISTS idx_community_category ON community_contacts(category);
+      CREATE INDEX IF NOT EXISTS idx_community_status ON community_contacts(status);
     `);
 
     // Ensure blank default org settings exist (empty database by default)
@@ -302,7 +333,13 @@ export class DonorDatabase {
 
   public isDatabaseEmpty(): boolean {
     const c = this.getRecordCounts();
-    return c.donors === 0 && c.donations === 0 && c.grantors === 0 && c.grants === 0;
+    return (
+      c.donors === 0 &&
+      c.donations === 0 &&
+      c.grantors === 0 &&
+      c.grants === 0 &&
+      c.communityContacts === 0
+    );
   }
 
   public getOrgSettings(): OrgSettings {
@@ -1852,7 +1889,7 @@ export class DonorDatabase {
     const recipients: MailingRecipient[] = [];
     const nameFormat = options.nameFormat || 'envelope';
 
-    if (options.audience === 'donors' || options.audience === 'both') {
+    if (options.audience === 'donors' || options.audience === 'both' || options.audience === 'all') {
       const donors = this.listDonors({ status: 'Active' });
       const matchingDonorIds = new Set<number>();
 
@@ -1948,7 +1985,7 @@ export class DonorDatabase {
       }
     }
 
-    if (options.audience === 'grantors' || options.audience === 'both') {
+    if (options.audience === 'grantors' || options.audience === 'both' || options.audience === 'all') {
       const grantors = this.listGrantors();
       for (const gr of grantors) {
         if (gr.relationship_status === 'Inactive') continue;
@@ -1978,7 +2015,338 @@ export class DonorDatabase {
       }
     }
 
+    if (options.audience === 'community' || options.audience === 'all') {
+      const contacts = this.listCommunityContacts({ status: 'Active' });
+      for (const c of contacts) {
+        if (options.respectMailOptIn !== false && !c.opt_in_mail) {
+          continue;
+        }
+        if (
+          options.communityCategory &&
+          options.communityCategory !== 'All' &&
+          c.category !== options.communityCategory
+        ) {
+          continue;
+        }
+        const hasCompleteAddress = Boolean(
+          c.address_line1.trim() && c.city.trim() && (c.state.trim() || c.postal_code.trim())
+        );
+        if (options.onlyCompleteAddresses !== false && !hasCompleteAddress) {
+          continue;
+        }
+        const personName = [c.first_name, c.last_name].filter(Boolean).join(' ').trim();
+        let line1 = c.organization_name || personName || 'Community Contact';
+        let line2 = '';
+        if (nameFormat === 'full_name') {
+          line1 = personName || c.organization_name || 'Community Contact';
+          if (personName && c.organization_name) line2 = c.organization_name;
+        } else if (c.organization_name && personName) {
+          line1 = c.organization_name;
+          line2 = `Attn: ${personName}${c.title ? `, ${c.title}` : ''}`;
+        }
+        recipients.push({
+          key: `community-${c.id}`,
+          source: 'community',
+          sourceId: c.id,
+          recipientLine1: line1,
+          recipientLine2: line2,
+          addressLine1: c.address_line1,
+          addressLine2: c.address_line2,
+          city: c.city,
+          state: c.state,
+          postalCode: c.postal_code,
+          country: c.country,
+          category: c.category,
+          hasCompleteAddress,
+        });
+      }
+    }
+
     return recipients;
+  }
+
+  // ==================== COMMUNITY DIRECTORY ====================
+
+  private formatCommunityRow(row: Record<string, unknown>): CommunityContact {
+    const orgName = String(row.organization_name || '').trim();
+    const personName = [row.first_name, row.last_name]
+      .map((s) => String(s || '').trim())
+      .filter(Boolean)
+      .join(' ');
+    const displayName =
+      orgName && personName
+        ? `${orgName} (${personName})`
+        : orgName || personName || `Contact #${row.id}`;
+    return {
+      id: Number(row.id),
+      organization_name: orgName,
+      first_name: String(row.first_name || ''),
+      last_name: String(row.last_name || ''),
+      title: String(row.title || ''),
+      email: String(row.email || ''),
+      phone: String(row.phone || ''),
+      address_line1: String(row.address_line1 || ''),
+      address_line2: String(row.address_line2 || ''),
+      city: String(row.city || ''),
+      state: String(row.state || ''),
+      postal_code: String(row.postal_code || ''),
+      country: String(row.country || 'USA'),
+      category: (String(row.category || 'Chamber Member') as CommunityCategory),
+      opt_in_email: Boolean(row.opt_in_email),
+      opt_in_mail: Boolean(row.opt_in_mail),
+      status: (String(row.status || 'Active') as CommunityStatus),
+      tags: String(row.tags || ''),
+      notes: String(row.notes || ''),
+      created_at: String(row.created_at || ''),
+      updated_at: String(row.updated_at || ''),
+      display_name: displayName,
+    };
+  }
+
+  public listCommunityContacts(filters?: {
+    search?: string;
+    category?: string;
+    status?: string;
+  }): CommunityContact[] {
+    const clauses: string[] = [];
+    const params: (string | number)[] = [];
+    if (filters?.category && filters.category !== 'All') {
+      clauses.push('category = ?');
+      params.push(filters.category);
+    }
+    if (filters?.status && filters.status !== 'All') {
+      clauses.push('status = ?');
+      params.push(filters.status);
+    }
+    if (filters?.search?.trim()) {
+      const q = `%${filters.search.trim().toLowerCase()}%`;
+      clauses.push(
+        '(LOWER(organization_name) LIKE ? OR LOWER(first_name) LIKE ? OR LOWER(last_name) LIKE ? OR LOWER(email) LIKE ? OR LOWER(city) LIKE ? OR LOWER(tags) LIKE ?)'
+      );
+      params.push(q, q, q, q, q, q);
+    }
+    const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM community_contacts ${where} ORDER BY LOWER(COALESCE(NULLIF(organization_name,''), last_name, first_name)), id`
+      )
+      .all(...params) as Array<Record<string, unknown>>;
+    return rows.map((r) => this.formatCommunityRow(r));
+  }
+
+  public getCommunityContact(id: number): CommunityContact {
+    const row = this.db
+      .prepare('SELECT * FROM community_contacts WHERE id = ?')
+      .get(id) as Record<string, unknown> | undefined;
+    if (!row) {
+      throw new Error(`Community contact #${id} not found.`);
+    }
+    return this.formatCommunityRow(row);
+  }
+
+  public createCommunityContact(input: CommunityContactInput): CommunityContact {
+    const res = this.db
+      .prepare(
+        `INSERT INTO community_contacts (
+          organization_name, first_name, last_name, title, email, phone,
+          address_line1, address_line2, city, state, postal_code, country,
+          category, opt_in_email, opt_in_mail, status, tags, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        input.organization_name || '',
+        input.first_name || '',
+        input.last_name || '',
+        input.title || '',
+        input.email || '',
+        input.phone || '',
+        input.address_line1 || '',
+        input.address_line2 || '',
+        input.city || '',
+        input.state || '',
+        input.postal_code || '',
+        input.country || 'USA',
+        input.category || 'Chamber Member',
+        input.opt_in_email ? 1 : 0,
+        input.opt_in_mail ? 1 : 0,
+        input.status || 'Active',
+        input.tags || '',
+        input.notes || ''
+      );
+    return this.getCommunityContact(Number(res.lastInsertRowid));
+  }
+
+  public updateCommunityContact(
+    id: number,
+    input: Partial<CommunityContactInput>
+  ): CommunityContact {
+    const existing = this.getCommunityContact(id);
+    const merged: CommunityContactInput = { ...existing, ...input };
+    this.db
+      .prepare(
+        `UPDATE community_contacts SET
+          organization_name = ?, first_name = ?, last_name = ?, title = ?, email = ?, phone = ?,
+          address_line1 = ?, address_line2 = ?, city = ?, state = ?, postal_code = ?, country = ?,
+          category = ?, opt_in_email = ?, opt_in_mail = ?, status = ?, tags = ?, notes = ?,
+          updated_at = datetime('now')
+        WHERE id = ?`
+      )
+      .run(
+        merged.organization_name || '',
+        merged.first_name || '',
+        merged.last_name || '',
+        merged.title || '',
+        merged.email || '',
+        merged.phone || '',
+        merged.address_line1 || '',
+        merged.address_line2 || '',
+        merged.city || '',
+        merged.state || '',
+        merged.postal_code || '',
+        merged.country || 'USA',
+        merged.category || 'Chamber Member',
+        merged.opt_in_email ? 1 : 0,
+        merged.opt_in_mail ? 1 : 0,
+        merged.status || 'Active',
+        merged.tags || '',
+        merged.notes || '',
+        id
+      );
+    return this.getCommunityContact(id);
+  }
+
+  public deleteCommunityContact(id: number): void {
+    this.db.prepare('DELETE FROM community_contacts WHERE id = ?').run(id);
+  }
+
+  public promoteCommunityContactToDonor(id: number): Donor {
+    const c = this.getCommunityContact(id);
+    const isOrg = Boolean(c.organization_name.trim());
+    return this.createDonor({
+      donor_type: isOrg ? 'Business' : 'Individual',
+      title: '',
+      first_name: c.first_name,
+      last_name: c.last_name,
+      organization_name: c.organization_name,
+      envelope_name: '',
+      salutation: '',
+      email: c.email,
+      phone: c.phone,
+      alt_phone: '',
+      preferred_contact: c.email ? 'Email' : 'Mail',
+      address_line1: c.address_line1,
+      address_line2: c.address_line2,
+      city: c.city,
+      state: c.state,
+      postal_code: c.postal_code,
+      country: c.country || 'USA',
+      opt_in_mail: c.opt_in_mail,
+      opt_in_email: c.opt_in_email,
+      is_anonymous_default: false,
+      employer: c.organization_name,
+      matching_gift_eligible: false,
+      donor_tier: 'Standard',
+      tags: [c.category, c.tags].filter(Boolean).join(', '),
+      status: 'Active',
+      notes: c.notes ? `Promoted from Community Directory (${c.category}). ${c.notes}` : `Promoted from Community Directory (${c.category}).`,
+    });
+  }
+
+  public importCommunityContactsCsv(csvContent: string): ImportSummary {
+    const records = parseCsvString(csvContent);
+    let communityContactsImported = 0;
+    let skipped = 0;
+
+    const getVal = (row: Record<string, string>, keys: string[]): string => {
+      for (const k of keys) {
+        if (row[k] !== undefined && row[k].trim() !== '') return row[k].trim();
+      }
+      return '';
+    };
+
+    this.db.exec('BEGIN TRANSACTION');
+    try {
+      for (const row of records) {
+        const orgName = getVal(row, ['organization_name', 'company_name', 'company', 'business', 'entity', 'organization']);
+        const firstName = getVal(row, ['first_name', 'firstname', 'first']);
+        const lastName = getVal(row, ['last_name', 'lastname', 'last']);
+        const contactFull = getVal(row, ['contact', 'contact_name', 'name', 'full_name']);
+        const email = getVal(row, ['email', 'email_address', 'e-mail']);
+
+        let fName = firstName;
+        let lName = lastName;
+        if (!fName && !lName && contactFull) {
+          const parts = contactFull.split(/\s+/);
+          fName = parts[0] || '';
+          lName = parts.slice(1).join(' ');
+        }
+
+        if (!orgName && !fName && !lName && !email) {
+          skipped++;
+          continue;
+        }
+
+        const catRaw = getVal(row, ['category', 'type', 'group', 'list']);
+        const validCategories: CommunityCategory[] = [
+          'Chamber Member',
+          'Business Partner',
+          'Civic / Government',
+          'Media / Press',
+          'Newsletter Subscriber',
+          'Volunteer / Supporter',
+          'Other',
+        ];
+        const category =
+          validCategories.find((vc) => vc.toLowerCase() === catRaw.toLowerCase()) ||
+          'Chamber Member';
+
+        const optEmailRaw = getVal(row, ['opt_in_email', 'email_opt_in', 'newsletter']).toLowerCase();
+        const optMailRaw = getVal(row, ['opt_in_mail', 'mail_opt_in']).toLowerCase();
+        const statusRaw = getVal(row, ['status']).toLowerCase();
+        const status: CommunityStatus =
+          statusRaw === 'unsubscribed'
+            ? 'Unsubscribed'
+            : statusRaw === 'inactive'
+            ? 'Inactive'
+            : 'Active';
+
+        this.createCommunityContact({
+          organization_name: orgName,
+          first_name: fName,
+          last_name: lName,
+          title: getVal(row, ['title', 'role', 'position']),
+          email,
+          phone: getVal(row, ['phone', 'telephone', 'mobile']),
+          address_line1: getVal(row, ['address_line1', 'address', 'street', 'address1']),
+          address_line2: getVal(row, ['address_line2', 'address2', 'suite']),
+          city: getVal(row, ['city', 'town']),
+          state: getVal(row, ['state', 'province', 'st']),
+          postal_code: getVal(row, ['postal_code', 'zip', 'zipcode', 'postal']),
+          country: getVal(row, ['country']) || 'USA',
+          category,
+          opt_in_email: optEmailRaw !== 'false' && optEmailRaw !== '0' && optEmailRaw !== 'no',
+          opt_in_mail: optMailRaw !== 'false' && optMailRaw !== '0' && optMailRaw !== 'no',
+          status,
+          tags: getVal(row, ['tags', 'tag']),
+          notes: getVal(row, ['notes', 'note', 'comments']),
+        });
+        communityContactsImported++;
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+
+    return {
+      donorsImported: 0,
+      donationsImported: 0,
+      grantorsImported: 0,
+      grantsImported: 0,
+      fundsImported: 0,
+      communityContactsImported,
+      skipped,
+    };
   }
 
   // ==================== BACKUP, RESTORE & UTILITIES ====================
@@ -2113,9 +2481,10 @@ export class DonorDatabase {
         DELETE FROM donations;
         DELETE FROM donors;
         DELETE FROM funds;
+        DELETE FROM community_contacts;
         DELETE FROM org_settings;
         DELETE FROM sqlite_sequence WHERE name IN (
-          'grant_payments', 'grant_applications', 'grantors', 'donations', 'donors', 'funds'
+          'grant_payments', 'grant_applications', 'grantors', 'donations', 'donors', 'funds', 'community_contacts'
         );
       `);
       if (resetAdminPassphrase) {
@@ -2142,9 +2511,10 @@ export class DonorDatabase {
       DELETE FROM donations;
       DELETE FROM donors;
       DELETE FROM funds;
+      DELETE FROM community_contacts;
       DELETE FROM org_settings;
       DELETE FROM sqlite_sequence WHERE name IN (
-        'grant_payments', 'grant_applications', 'grantors', 'donations', 'donors', 'funds'
+        'grant_payments', 'grant_applications', 'grantors', 'donations', 'donors', 'funds', 'community_contacts'
       );
       COMMIT;
     `);
@@ -2302,6 +2672,7 @@ export class DonorDatabase {
     const records = parseCsvString(csvContent);
     let grantorsImported = 0;
     let grantsImported = 0;
+    let communityContactsImported = 0;
     let fundsImported = 0;
     let skipped = 0;
 
@@ -2449,6 +2820,7 @@ export class DonorDatabase {
       grantors: this.listGrantors(),
       grantApplications: this.listGrantApplications(),
       grantPayments: this.listGrantPayments(),
+      communityContacts: this.listCommunityContacts({ status: 'All' }),
     };
     return JSON.stringify(payload, null, 2);
   }
@@ -2464,6 +2836,7 @@ export class DonorDatabase {
     let donationsImported = 0;
     let grantorsImported = 0;
     let grantsImported = 0;
+    let communityContactsImported = 0;
 
     const fundIdMap = new Map<number, number>();
     const donorIdMap = new Map<number, number>();
@@ -2651,6 +3024,32 @@ export class DonorDatabase {
         }
       }
 
+      if (Array.isArray(parsed.communityContacts)) {
+        for (const c of parsed.communityContacts as CommunityContact[]) {
+          this.createCommunityContact({
+            organization_name: c.organization_name || '',
+            first_name: c.first_name || '',
+            last_name: c.last_name || '',
+            title: c.title || '',
+            email: c.email || '',
+            phone: c.phone || '',
+            address_line1: c.address_line1 || '',
+            address_line2: c.address_line2 || '',
+            city: c.city || '',
+            state: c.state || '',
+            postal_code: c.postal_code || '',
+            country: c.country || 'USA',
+            category: c.category || 'Chamber Member',
+            opt_in_email: c.opt_in_email !== false,
+            opt_in_mail: c.opt_in_mail !== false,
+            status: c.status || 'Active',
+            tags: c.tags || '',
+            notes: c.notes || '',
+          });
+          communityContactsImported++;
+        }
+      }
+
       this.db.exec('COMMIT');
     } catch (err) {
       this.db.exec('ROLLBACK');
@@ -2663,6 +3062,7 @@ export class DonorDatabase {
       grantorsImported,
       grantsImported,
       fundsImported,
+      communityContactsImported,
       skipped: 0,
     };
   }
@@ -2673,6 +3073,7 @@ export class DonorDatabase {
     grantors: number;
     grants: number;
     funds: number;
+    communityContacts: number;
   } {
     const q = (tbl: string) =>
       Number((this.db.prepare(`SELECT COUNT(*) AS c FROM ${tbl}`).get() as { c: number }).c || 0);
@@ -2682,6 +3083,7 @@ export class DonorDatabase {
       grantors: q('grantors'),
       grants: q('grant_applications'),
       funds: q('funds'),
+      communityContacts: q('community_contacts'),
     };
   }
 }

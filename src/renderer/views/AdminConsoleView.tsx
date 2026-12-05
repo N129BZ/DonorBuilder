@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  Upload,
+  Download,
 } from 'lucide-react';
 import type { AdminStatus } from '../../shared/types';
 import type { AppInfo } from '../api';
@@ -24,6 +26,10 @@ export const AdminConsoleView: React.FC<{
   highlightZeroOut?: boolean;
   onBackupDb: () => Promise<void>;
   onExportJsonArchive: () => Promise<void>;
+  onImportDonorsCsv: () => Promise<void>;
+  onExportDonorsCsv: () => Promise<void>;
+  onImportCommunityCsv: () => Promise<void>;
+  onExportCommunityCsv: () => Promise<void>;
   onAfterZeroOut: () => Promise<void>;
   onAfterRestoreOrSeed: () => Promise<void>;
   onRefreshAdminStatus: () => Promise<void>;
@@ -34,6 +40,10 @@ export const AdminConsoleView: React.FC<{
   highlightZeroOut,
   onBackupDb,
   onExportJsonArchive,
+  onImportDonorsCsv,
+  onExportDonorsCsv,
+  onImportCommunityCsv,
+  onExportCommunityCsv,
   onAfterZeroOut,
   onAfterRestoreOrSeed,
   onRefreshAdminStatus,
@@ -333,6 +343,52 @@ export const AdminConsoleView: React.FC<{
             </button>
           </div>
         </form>
+      </div>
+
+      {/* Donor CSV Import & Export (Admin Protected) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+        <div className="border-b border-slate-100 pb-2.5">
+          <h2 className="text-sm font-bold text-slate-900">
+            Donor Data CSV Import &amp; Export (Admin Protected)
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Bulk-import donor records from a CSV file or export the full Donor Directory to CSV.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={onImportDonorsCsv}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+          >
+            <Upload className="w-4 h-4" />
+            Import Donors CSV...
+          </button>
+          <button
+            type="button"
+            onClick={onExportDonorsCsv}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+          >
+            <Download className="w-4 h-4" />
+            Export Donors CSV...
+          </button>
+          <button
+            type="button"
+            onClick={onImportCommunityCsv}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+          >
+            <Upload className="w-4 h-4" />
+            Import Community CSV...
+          </button>
+          <button
+            type="button"
+            onClick={onExportCommunityCsv}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+          >
+            <Download className="w-4 h-4" />
+            Export Community CSV...
+          </button>
+        </div>
       </div>
 
       {/* Admin Database Overwrite & Demo Seeding */}

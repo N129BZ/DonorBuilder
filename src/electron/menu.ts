@@ -1,8 +1,25 @@
 import { app, BrowserWindow, Menu, MenuItemConstructorOptions, shell } from 'electron';
 import type { MenuCommand } from '../shared/types';
 
+export const ZOOM_PRESETS = [
+  { label: '90%', factor: 0.9 },
+  { label: '100% (Default)', factor: 1.0 },
+  { label: '115%', factor: 1.15 },
+  { label: '125%', factor: 1.25 },
+  { label: '150%', factor: 1.5 },
+  { label: '175%', factor: 1.75 },
+  { label: '200%', factor: 2.0 },
+] as const;
+
+export interface MenuZoomControls {
+  getZoomFactor: () => number;
+  setZoomFactor: (factor: number) => void;
+  stepZoom: (delta: number) => void;
+}
+
 export function buildApplicationMenu(
-  getMainWindow: () => BrowserWindow | null
+  getMainWindow: () => BrowserWindow | null,
+  zoomControls?: MenuZoomControls
 ): Menu {
   const send = (cmd: MenuCommand) => {
     const win = getMainWindow();
@@ -15,56 +32,6 @@ export function buildApplicationMenu(
     {
       label: '&File',
       submenu: [
-        {
-          label: 'Import Data Wizard (CSV / JSON / SQLite)...',
-          accelerator: 'CmdOrCtrl+I',
-          click: () => send({ type: 'modal', modal: 'import-center' }),
-        },
-        {
-          label: 'Direct CSV / JSON Imports',
-          submenu: [
-            {
-              label: 'Import Donors CSV...',
-              click: () => send({ type: 'action', action: 'import-donors-csv' }),
-            },
-            {
-              label: 'Import Donations CSV...',
-              click: () => send({ type: 'action', action: 'import-donations-csv' }),
-            },
-            {
-              label: 'Import Grantors & Grants CSV...',
-              click: () => send({ type: 'action', action: 'import-grants-csv' }),
-            },
-            { type: 'separator' },
-            {
-              label: 'Import Organization JSON Archive...',
-              click: () => send({ type: 'action', action: 'import-json-archive' }),
-            },
-          ],
-        },
-        {
-          label: 'Export Data',
-          submenu: [
-            {
-              label: 'Export Donors CSV...',
-              click: () => send({ type: 'action', action: 'export-donors-csv' }),
-            },
-            {
-              label: 'Export Donations CSV...',
-              click: () => send({ type: 'action', action: 'export-donations-csv' }),
-            },
-            {
-              label: 'Export Grants & Applications CSV...',
-              click: () => send({ type: 'action', action: 'export-grants-csv' }),
-            },
-            { type: 'separator' },
-            {
-              label: 'Export Full Organization JSON Archive...',
-              click: () => send({ type: 'action', action: 'export-json-archive' }),
-            },
-          ],
-        },
-        { type: 'separator' },
         {
           label: 'New Donor...',
           accelerator: 'CmdOrCtrl+N',
@@ -79,6 +46,10 @@ export function buildApplicationMenu(
           label: 'New Grant Application...',
           accelerator: 'CmdOrCtrl+G',
           click: () => send({ type: 'modal', modal: 'new-grant' }),
+        },
+        {
+          label: 'New Community Contact...',
+          click: () => send({ type: 'modal', modal: 'new-community-contact' }),
         },
         { type: 'separator' },
         {
@@ -183,6 +154,38 @@ export function buildApplicationMenu(
       ],
     },
     {
+      label: '&View',
+      submenu: [
+        {
+          label: 'Zoom In',
+          accelerator: 'CmdOrCtrl+=',
+          click: () => zoomControls?.stepZoom(0.1),
+        },
+        {
+          label: 'Zoom Out',
+          accelerator: 'CmdOrCtrl+-',
+          click: () => zoomControls?.stepZoom(-0.1),
+        },
+        {
+          label: 'Reset Zoom (100%)',
+          accelerator: 'CmdOrCtrl+0',
+          click: () => zoomControls?.setZoomFactor(1.0),
+        },
+        { type: 'separator' },
+        ...ZOOM_PRESETS.map((preset): MenuItemConstructorOptions => {
+          const current = zoomControls ? zoomControls.getZoomFactor() : 1.0;
+          return {
+            label: `Zoom ${preset.label}`,
+            type: 'radio',
+            checked: Math.abs(current - preset.factor) < 0.005,
+            click: () => zoomControls?.setZoomFactor(preset.factor),
+          };
+        }),
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ],
+    },
+    {
       label: '&Tools',
       submenu: [
         {
@@ -196,10 +199,6 @@ export function buildApplicationMenu(
         },
         { type: 'separator' },
         { role: 'reload' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { role: 'togglefullscreen' },
         { role: 'toggleDevTools' },
       ],
     },
@@ -210,6 +209,48 @@ export function buildApplicationMenu(
           label: 'Administrator Console (Protected)...',
           accelerator: 'CmdOrCtrl+Shift+A',
           click: () => send({ type: 'navigate', view: 'admin' }),
+        },
+        { type: 'separator' },
+        {
+          label: 'Import Data Wizard (CSV / JSON / SQLite)...',
+          accelerator: 'CmdOrCtrl+I',
+          click: () => send({ type: 'modal', modal: 'import-center' }),
+        },
+        {
+          label: 'Direct CSV / JSON Imports',
+          submenu: [
+            {
+              label: 'Import Donations CSV...',
+              click: () => send({ type: 'action', action: 'import-donations-csv' }),
+            },
+            {
+              label: 'Import Grantors & Grants CSV...',
+              click: () => send({ type: 'action', action: 'import-grants-csv' }),
+            },
+            { type: 'separator' },
+            {
+              label: 'Import Organization JSON Archive...',
+              click: () => send({ type: 'action', action: 'import-json-archive' }),
+            },
+          ],
+        },
+        {
+          label: 'Export Data',
+          submenu: [
+            {
+              label: 'Export Donations CSV...',
+              click: () => send({ type: 'action', action: 'export-donations-csv' }),
+            },
+            {
+              label: 'Export Grants & Applications CSV...',
+              click: () => send({ type: 'action', action: 'export-grants-csv' }),
+            },
+            { type: 'separator' },
+            {
+              label: 'Export Full Organization JSON Archive...',
+              click: () => send({ type: 'action', action: 'export-json-archive' }),
+            },
+          ],
         },
         { type: 'separator' },
         {

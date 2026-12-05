@@ -36,7 +36,31 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
       return m ? m.items.map((i) => i.label) : [];
     });
     expect(menuLabels.some((l) => l.includes('File'))).toBe(true);
+    expect(menuLabels.some((l) => l.includes('View'))).toBe(true);
     expect(menuLabels.some((l) => l.includes('Administration'))).toBe(true);
+
+    // Verify Donor CSV import/export items were removed from File menu
+    const fileSubmenuLabels = await app.evaluate(({ Menu }) => {
+      const m = Menu.getApplicationMenu();
+      const fileItem = m?.items.find((i) => i.label.includes('File'));
+      const collect = (items: Electron.MenuItem[] = []): string[] =>
+        items.flatMap((it) => [it.label, ...(it.submenu ? collect(it.submenu.items) : [])]);
+      return collect(fileItem?.submenu?.items);
+    });
+    expect(fileSubmenuLabels).not.toContain('Import Donors CSV...');
+    expect(fileSubmenuLabels).not.toContain('Export Donors CSV...');
+    expect(fileSubmenuLabels).not.toContain('Import Data Wizard (CSV / JSON / SQLite)...');
+    expect(fileSubmenuLabels).not.toContain('Direct CSV / JSON Imports');
+    expect(fileSubmenuLabels).not.toContain('Export Data');
+
+    const adminSubmenuLabels = await app.evaluate(({ Menu }) => {
+      const m = Menu.getApplicationMenu();
+      const adminItem = m?.items.find((i) => i.label.includes('Administration'));
+      return adminItem?.submenu?.items.map((it) => it.label) ?? [];
+    });
+    expect(adminSubmenuLabels).toContain('Import Data Wizard (CSV / JSON / SQLite)...');
+    expect(adminSubmenuLabels).toContain('Direct CSV / JSON Imports');
+    expect(adminSubmenuLabels).toContain('Export Data');
 
     // 2. Brand-new database opens 100% EMPTY at Welcome & Import Screen!
     await expect(
@@ -139,6 +163,18 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     await expect(
       page.getByRole('heading', { name: 'Zero Out Application for a New Organization' })
     ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Import Donors CSV...' })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Export Donors CSV...' })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Import Community CSV...' })
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Export Community CSV...' })
+    ).toBeVisible();
 
     await page.screenshot({
       path: path.join(ARTIFACT_SHOTS_DIR, '08-admin-console-zero-out.png'),
@@ -164,10 +200,54 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
       page.getByRole('heading', { name: 'Hope Harbor Community Foundation' })
     ).toBeVisible();
 
+    await page.getByRole('button', { name: /Donors Directory/i }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Donor Directory' })
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /File & Tools/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Import CSV' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Export CSV' })).toHaveCount(0);
+
+    // Verify Community Directory view, adding a Chamber Member, and newsletter email count
+    await page.getByRole('button', { name: /Community Directory/i }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Community Directory' })
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Add Contact' }).click();
+    await page.getByPlaceholder(/Springfield Chamber of Commerce/i).fill('Metro Chamber of Commerce');
+    await page.getByPlaceholder('contact@organization.org').fill('info@metrochamber.org');
+    await page.locator('form').getByRole('button', { name: 'Add Contact' }).click();
+    await expect(page.getByText('Metro Chamber of Commerce')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /Copy Newsletter Emails \(1\)/i })
+    ).toBeVisible();
+
+    // Add a second contact and verify record paging scrollbar in Edit modal
+    await page.getByRole('button', { name: 'Add Contact' }).click();
+    await page.getByPlaceholder(/Springfield Chamber of Commerce/i).fill('Westside Civic Club');
+    await page.getByPlaceholder('contact@organization.org').fill('civic@westside.org');
+    await page.locator('form').getByRole('button', { name: 'Add Contact' }).click();
+    await expect(page.getByText('Westside Civic Club')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Edit Metro Chamber of Commerce' }).click();
+    const communityPager = page.getByTestId('community-edit-pager');
+    await expect(communityPager).toBeVisible();
+    await expect(communityPager).toContainText('Contact 1 of 2: Metro Chamber of Commerce');
+    await communityPager.getByRole('button', { name: 'Next contact' }).click();
+    await expect(communityPager).toContainText('Contact 2 of 2: Westside Civic Club');
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
+
     await page.getByRole('button', { name: /Mailing Labels & Env\./i }).click();
     await expect(
       page.getByRole('heading', { name: /Mailing Labels & Envelopes Studio/i })
     ).toBeVisible();
+
+    // Verify Select All / De-select All buttons in Selected Recipients
+    await expect(page.getByText(/Selected Recipients \(\d+ of \d+\)/i)).toBeVisible();
+    await page.getByRole('button', { name: 'De-select All' }).click();
+    await expect(page.getByText(/Selected Recipients \(0 of \d+\)/i)).toBeVisible();
+    await page.getByRole('button', { name: 'Select All', exact: true }).click();
+    await expect(page.getByText(/Selected Recipients \([1-9]\d* of \d+\)/i)).toBeVisible();
 
     // Verify dynamic Label Font Size (pt) control adjusts rendered Avery label font-size
     const firstLabelText = page.getByTestId('avery-label-text').first();
@@ -213,6 +293,69 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     expect(fs.existsSync(pdfPath)).toBe(true);
   } finally {
     await app.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('View menu zoom controls adjust zoomFactor, sync menu checkmarks, and persist across restarts', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'habitat-track-zoom-'));
+  const userDataDir = path.join(tmpDir, 'userdata');
+  const dbPath = path.join(tmpDir, 'e2e-zoom.sqlite');
+
+  const cleanEnv = { ...process.env };
+  delete cleanEnv.ELECTRON_RUN_AS_NODE;
+
+  const launchOpts = {
+    args: ['--no-sandbox', `--user-data-dir=${userDataDir}`, '.'],
+    cwd: path.resolve(__dirname, '../..'),
+    env: {
+      ...cleanEnv,
+      HABITATTRACK_DB_PATH: dbPath,
+      HABITATTRACK_AUTO_SEED: '1',
+      HABITATTRACK_NO_SANDBOX: '1',
+    },
+  };
+
+  const app1 = await electron.launch(launchOpts);
+  try {
+    const page1 = await app1.firstWindow();
+    await expect(page1.getByRole('button', { name: /Current zoom 100%/i })).toBeVisible();
+
+    // Verify View menu has Zoom 150% preset and click it via Electron Menu API
+    const zoomAfterMenu = await app1.evaluate(({ Menu, BrowserWindow }) => {
+      const menu = Menu.getApplicationMenu();
+      const viewItem = menu?.items.find((i) => i.label.includes('View'));
+      const preset150 = viewItem?.submenu?.items.find((i) => i.label === 'Zoom 150%');
+      if (!preset150) throw new Error('Zoom 150% menu item not found');
+      preset150.click(undefined as never, BrowserWindow.getAllWindows()[0], undefined as never);
+      return BrowserWindow.getAllWindows()[0].webContents.getZoomFactor();
+    });
+    expect(zoomAfterMenu).toBeCloseTo(1.5, 2);
+    await expect(page1.getByRole('button', { name: /Current zoom 150%/i })).toBeVisible();
+
+    // Verify radio checkmark updated on rebuilt menu
+    const is150Checked = await app1.evaluate(({ Menu }) => {
+      const menu = Menu.getApplicationMenu();
+      const viewItem = menu?.items.find((i) => i.label.includes('View'));
+      const preset150 = viewItem?.submenu?.items.find((i) => i.label === 'Zoom 150%');
+      return Boolean(preset150?.checked);
+    });
+    expect(is150Checked).toBe(true);
+  } finally {
+    await app1.close();
+  }
+
+  // Relaunch with the same userDataDir and verify 150% zoom persisted
+  const app2 = await electron.launch(launchOpts);
+  try {
+    const page2 = await app2.firstWindow();
+    await expect(page2.getByRole('button', { name: /Current zoom 150%/i })).toBeVisible();
+    const persistedZoom = await app2.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].webContents.getZoomFactor()
+    );
+    expect(persistedZoom).toBeCloseTo(1.5, 2);
+  } finally {
+    await app2.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });

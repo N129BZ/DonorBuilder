@@ -7,6 +7,7 @@ import {
   FileJson,
   HardDriveUpload,
   FileSpreadsheet,
+  Building2,
 } from 'lucide-react';
 import { toCsvString } from '../../shared/formatters';
 import { api } from '../api';
@@ -17,6 +18,7 @@ export const ImportOptionsGrid: React.FC<{
   onImportDonorsCsv: () => Promise<void>;
   onImportDonationsCsv: () => Promise<void>;
   onImportGrantsCsv: () => Promise<void>;
+  onImportCommunityCsv?: () => Promise<void>;
   onImportJsonArchive: () => Promise<void>;
   onRestoreSqlite?: () => Promise<void>;
   onNotify: (type: 'success' | 'error' | 'info', msg: string) => void;
@@ -25,11 +27,12 @@ export const ImportOptionsGrid: React.FC<{
   onImportDonorsCsv,
   onImportDonationsCsv,
   onImportGrantsCsv,
+  onImportCommunityCsv,
   onImportJsonArchive,
   onRestoreSqlite,
   onNotify,
 }) => {
-  const saveTemplate = async (kind: 'donors' | 'donations' | 'grants') => {
+  const saveTemplate = async (kind: 'donors' | 'donations' | 'grants' | 'community') => {
     let filename = '';
     let csv = '';
     if (kind === 'donors') {
@@ -106,7 +109,7 @@ export const ImportOptionsGrid: React.FC<{
           ],
         ]
       );
-    } else {
+    } else if (kind === 'grants') {
       filename = 'Habitat-Track-Grants-Template.csv';
       csv = toCsvString(
         [
@@ -139,6 +142,46 @@ export const ImportOptionsGrid: React.FC<{
             '25000',
             '25000',
             'General Operating Fund',
+          ],
+        ]
+      );
+    } else if (kind === 'community') {
+      filename = 'Habitat-Track-Community-Template.csv';
+      csv = toCsvString(
+        [
+          'organization_name',
+          'first_name',
+          'last_name',
+          'title',
+          'email',
+          'phone',
+          'address_line1',
+          'city',
+          'state',
+          'postal_code',
+          'category',
+          'opt_in_email',
+          'opt_in_mail',
+          'tags',
+          'notes',
+        ],
+        [
+          [
+            'Springfield Chamber of Commerce',
+            'Alex',
+            'Morgan',
+            'Membership Director',
+            'alex@springfieldchamber.org',
+            '(555) 234-5678',
+            '200 Civic Plaza',
+            'Springfield',
+            'IL',
+            '62701',
+            'Chamber Member',
+            'true',
+            'true',
+            'Quarterly Newsletter',
+            'Chamber partner',
           ],
         ]
       );
@@ -246,6 +289,39 @@ export const ImportOptionsGrid: React.FC<{
           </div>
         </div>
 
+        {/* Community Directory CSV */}
+        {onImportCommunityCsv && (
+          <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2 font-bold text-slate-900 text-sm">
+                <Building2 className="w-4 h-4 text-emerald-600" />
+                Import Community Directory (CSV)
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Import Chamber of Commerce lists, business/civic partners, and newsletter subscribers.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onImportCommunityCsv}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Select Community CSV...
+              </button>
+              <button
+                type="button"
+                onClick={() => saveTemplate('community')}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 text-[11px] font-medium hover:bg-slate-50"
+              >
+                <FileSpreadsheet className="w-3 h-3" />
+                Template
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Full JSON or SQLite Backup */}
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col justify-between gap-3">
           <div>
@@ -290,6 +366,7 @@ export const ImportCenterModal: React.FC<{
   onImportDonorsCsv: () => Promise<void>;
   onImportDonationsCsv: () => Promise<void>;
   onImportGrantsCsv: () => Promise<void>;
+  onImportCommunityCsv?: () => Promise<void>;
   onImportJsonArchive: () => Promise<void>;
   onRestoreSqlite?: () => Promise<void>;
   onNotify: (type: 'success' | 'error' | 'info', msg: string) => void;
@@ -300,6 +377,7 @@ export const ImportCenterModal: React.FC<{
   onImportDonorsCsv,
   onImportDonationsCsv,
   onImportGrantsCsv,
+  onImportCommunityCsv,
   onImportJsonArchive,
   onRestoreSqlite,
   onNotify,
@@ -322,6 +400,13 @@ export const ImportCenterModal: React.FC<{
       onImportGrantsCsv={async () => {
         await onImportGrantsCsv();
       }}
+      onImportCommunityCsv={
+        onImportCommunityCsv
+          ? async () => {
+              await onImportCommunityCsv();
+            }
+          : undefined
+      }
       onImportJsonArchive={async () => {
         await onImportJsonArchive();
         onClose();

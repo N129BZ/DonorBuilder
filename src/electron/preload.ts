@@ -17,6 +17,8 @@ const donorApi = {
     ipcRenderer.invoke('file:import-donations-csv', sourcePath),
   importGrantsCsvDialog: (sourcePath?: string) =>
     ipcRenderer.invoke('file:import-grants-csv', sourcePath),
+  importCommunityCsvDialog: (sourcePath?: string) =>
+    ipcRenderer.invoke('file:import-community-csv', sourcePath),
   exportJsonArchiveDialog: (targetPath?: string) =>
     ipcRenderer.invoke('file:export-json-archive', targetPath),
   importJsonArchiveDialog: (sourcePath?: string) =>
@@ -106,6 +108,18 @@ const donorApi = {
     ipcRenderer.invoke('grant-payments:create', input),
   deleteGrantPayment: (id: number) => ipcRenderer.invoke('grant-payments:delete', id),
 
+  // Community Directory
+  listCommunityContacts: (filters?: Record<string, unknown>) =>
+    ipcRenderer.invoke('community:list', filters),
+  getCommunityContact: (id: number) => ipcRenderer.invoke('community:get', id),
+  createCommunityContact: (input: Record<string, unknown>) =>
+    ipcRenderer.invoke('community:create', input),
+  updateCommunityContact: (id: number, input: Record<string, unknown>) =>
+    ipcRenderer.invoke('community:update', id, input),
+  deleteCommunityContact: (id: number) => ipcRenderer.invoke('community:delete', id),
+  promoteCommunityContactToDonor: (id: number) =>
+    ipcRenderer.invoke('community:promote-to-donor', id),
+
   // Analytics, Reports & Mailings
   getDashboardSummary: () => ipcRenderer.invoke('analytics:dashboard'),
   getReportsBundle: (startDate: string, endDate: string, referenceYear?: number) =>
@@ -114,6 +128,17 @@ const donorApi = {
     ipcRenderer.invoke('reports:tax-statements', year, donorId),
   getMailingRecipients: (options: Record<string, unknown>) =>
     ipcRenderer.invoke('mailings:recipients', options),
+
+  // View / Accessibility Zoom
+  getZoomFactor: () => ipcRenderer.invoke('view:get-zoom'),
+  setZoomFactor: (factor: number) => ipcRenderer.invoke('view:set-zoom', factor),
+  onZoomChanged: (callback: (factor: number) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, factor: number) => callback(factor);
+    ipcRenderer.on('view:zoom-changed', listener);
+    return () => {
+      ipcRenderer.removeListener('view:zoom-changed', listener);
+    };
+  },
 
   // Menu Command Listener
   onMenuCommand: (callback: (cmd: MenuCommand) => void) => {

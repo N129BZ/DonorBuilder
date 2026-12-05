@@ -418,7 +418,7 @@ export interface AnnualTaxStatement {
 
 export interface MailingRecipient {
   key: string;
-  source: 'donor' | 'grantor';
+  source: 'donor' | 'grantor' | 'community';
   sourceId: number;
   recipientLine1: string;
   recipientLine2: string;
@@ -431,6 +431,47 @@ export interface MailingRecipient {
   category: string;
   hasCompleteAddress: boolean;
 }
+
+export type CommunityCategory =
+  | 'Chamber Member'
+  | 'Business Partner'
+  | 'Civic / Government'
+  | 'Media / Press'
+  | 'Newsletter Subscriber'
+  | 'Volunteer / Supporter'
+  | 'Other';
+
+export type CommunityStatus = 'Active' | 'Unsubscribed' | 'Inactive';
+
+export interface CommunityContact {
+  id: number;
+  organization_name: string;
+  first_name: string;
+  last_name: string;
+  title: string;
+  email: string;
+  phone: string;
+  address_line1: string;
+  address_line2: string;
+  city: string;
+  state: string;
+  postal_code: string;
+  country: string;
+  category: CommunityCategory;
+  opt_in_email: boolean;
+  opt_in_mail: boolean;
+  status: CommunityStatus;
+  tags: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+  display_name?: string;
+}
+
+export type CommunityContactInput = Omit<
+  CommunityContact,
+  'id' | 'created_at' | 'updated_at' | 'display_name'
+>;
 
 export interface AdminStatus {
   passphraseConfigured: boolean;
@@ -447,6 +488,7 @@ export interface ImportSummary {
   grantorsImported: number;
   grantsImported: number;
   fundsImported: number;
+  communityContactsImported?: number;
   skipped: number;
   detectedHeaders?: string[];
 }
@@ -458,6 +500,7 @@ export type AppView =
   | 'thank-yous'
   | 'grantors'
   | 'grants'
+  | 'community'
   | 'funds'
   | 'reports'
   | 'labels'
@@ -474,6 +517,7 @@ export type MenuCommand =
         | 'new-grantor'
         | 'new-grant'
         | 'new-fund'
+        | 'new-community-contact'
         | 'import-center'
         | 'admin-zero-out'
         | 'about';
@@ -484,12 +528,10 @@ export type MenuCommand =
         | 'print'
         | 'export-pdf'
         | 'backup-db'
-        | 'import-donors-csv'
         | 'import-donations-csv'
         | 'import-grants-csv'
         | 'import-json-archive'
         | 'export-json-archive'
-        | 'export-donors-csv'
         | 'export-donations-csv'
         | 'export-grants-csv';
     };

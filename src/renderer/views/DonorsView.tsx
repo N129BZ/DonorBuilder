@@ -4,8 +4,6 @@ import {
   Plus,
   Minus,
   Search,
-  Upload,
-  Download,
   Pencil,
   Trash2,
   Eye,
@@ -128,7 +126,7 @@ export const DonorFormModal: React.FC<{
       form.first_name.trim() || form.last_name.trim() || form.organization_name.trim()
     );
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent) => {
     e.preventDefault();
     if (!isValidForm()) return;
     await onSave(form, editingDonor?.id);
@@ -531,8 +529,6 @@ export const DonorsView: React.FC<{
   onSaveDonor: (input: DonorInput, id?: number) => Promise<void>;
   onDeleteDonor: (id: number) => Promise<void>;
   onOpenNewDonationForDonor: (donorId: number) => void;
-  onImportCsv: () => Promise<void>;
-  onExportCsv: () => Promise<void>;
 }> = ({
   donors,
   donations,
@@ -540,8 +536,6 @@ export const DonorsView: React.FC<{
   onSaveDonor,
   onDeleteDonor,
   onOpenNewDonationForDonor,
-  onImportCsv,
-  onExportCsv,
 }) => {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('All');
@@ -595,22 +589,6 @@ export const DonorsView: React.FC<{
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onImportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            Import CSV
-          </button>
-          <button
-            type="button"
-            onClick={onExportCsv}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50"
-          >
-            <Download className="w-3.5 h-3.5" />
-            Export CSV
-          </button>
           <button
             type="button"
             onClick={() => {

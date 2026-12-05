@@ -35,6 +35,7 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
       grantors: 0,
       grants: 0,
       funds: 0,
+      communityContacts: 0,
     });
     const initialOrg = db.getOrgSettings();
     expect(initialOrg.org_name).toBe('');
@@ -102,6 +103,7 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
       grantors: 0,
       grants: 0,
       funds: 0,
+      communityContacts: 0,
     });
 
     // Verify sqlite_sequence was reset so new org starts at ID #1
@@ -398,5 +400,49 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
 
     db.restoreFrom(backupFile);
     expect(db.listDonors().length).toBe(7);
+  });
+
+  it('manages Community Directory contacts, CSV import, mailing recipients, and promotion to Donor', () => {
+    const contact = db.createCommunityContact({
+      organization_name: 'Springfield Chamber of Commerce',
+      first_name: 'Alex',
+      last_name: 'Morgan',
+      title: 'Director',
+      email: 'alex@springfieldchamber.org',
+      phone: '555-0100',
+      address_line1: '200 Civic Plaza',
+      address_line2: '',
+      city: 'Springfield',
+      state: 'IL',
+      postal_code: '62701',
+      country: 'USA',
+      category: 'Chamber Member',
+      opt_in_email: true,
+      opt_in_mail: true,
+      status: 'Active',
+      tags: 'Quarterly Newsletter',
+      notes: 'Chamber contact',
+    });
+    expect(contact.id).toBeGreaterThan(0);
+    expect(db.getRecordCounts().communityContacts).toBe(1);
+    expect(db.getRecordCounts().donors).toBe(0);
+
+    const communityLabels = db.getMailingRecipients({ audience: 'community' });
+    expect(communityLabels.length).toBe(1);
+    expect(communityLabels[0].source).toBe('community');
+    expect(communityLabels[0].recipientLine1).toBe('Springfield Chamber of Commerce');
+
+    const promoted = db.promoteCommunityContactToDonor(contact.id);
+    expect(promoted.donor_type).toBe('Business');
+    expect(promoted.organization_name).toBe('Springfield Chamber of Commerce');
+    expect(db.getRecordCounts().donors).toBe(1);
+
+    const csv = toCsvString(
+      ['company', 'first_name', 'last_name', 'email', 'category', 'city', 'state', 'zip'],
+      [['Downtown Bakery', 'Sam', 'Lee', 'sam@bakery.org', 'Business Partner', 'Springfield', 'IL', '62701']]
+    );
+    const imp = db.importCommunityContactsCsv(csv);
+    expect(imp.communityContactsImported).toBe(1);
+    expect(db.listCommunityContacts().length).toBe(2);
   });
 });

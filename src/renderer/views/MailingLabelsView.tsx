@@ -117,7 +117,7 @@ export const MailingLabelsView: React.FC<{
   onNotify: (type: 'success' | 'error' | 'info', msg: string) => void;
 }> = ({ funds, org, onExportPdf, onPrint, onNotify }) => {
   const [presetId, setPresetId] = useState<LabelPresetId>('avery-5160');
-  const [audience, setAudience] = useState<'donors' | 'grantors' | 'both'>('donors');
+  const [audience, setAudience] = useState<'donors' | 'grantors' | 'both' | 'community' | 'all'>('donors');
   const [donorTier, setDonorTier] = useState('All');
   const [fundId, setFundId] = useState<string>('');
   const [minLifetime, setMinLifetime] = useState(0);
@@ -404,6 +404,8 @@ export const MailingLabelsView: React.FC<{
               <option value="donors">Active Donors</option>
               <option value="grantors">Grantor Organizations</option>
               <option value="both">Both Donors &amp; Grantors</option>
+              <option value="community">Community Directory</option>
+              <option value="all">All (Donors, Grantors &amp; Community)</option>
             </select>
           </div>
           <div>
@@ -425,7 +427,7 @@ export const MailingLabelsView: React.FC<{
             <label className={labelCls}>Donor Tier Filter</label>
             <select
               className={inputCls}
-              disabled={audience === 'grantors'}
+              disabled={audience === 'grantors' || audience === 'community'}
               value={donorTier}
               onChange={(e) => setDonorTier(e.target.value)}
             >
@@ -442,7 +444,7 @@ export const MailingLabelsView: React.FC<{
             <label className={labelCls}>Donated to Fund</label>
             <select
               className={inputCls}
-              disabled={audience === 'grantors'}
+              disabled={audience === 'grantors' || audience === 'community'}
               value={fundId}
               onChange={(e) => setFundId(e.target.value)}
             >
@@ -460,7 +462,7 @@ export const MailingLabelsView: React.FC<{
               type="number"
               min="0"
               step="50"
-              disabled={audience === 'grantors'}
+              disabled={audience === 'grantors' || audience === 'community'}
               className={inputCls}
               value={minLifetime}
               onChange={(e) => setMinLifetime(Number(e.target.value))}
@@ -758,9 +760,29 @@ export const MailingLabelsView: React.FC<{
         {/* Recipient Checklist Strip */}
         {recipients.length > 0 && (
           <div className="pt-3 border-t border-slate-100">
-            <p className="text-xs font-semibold text-slate-600 mb-2">
-              Selected Recipients ({activeRecipients.length} of {recipients.length}) — click to include/exclude:
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <p className="text-xs font-semibold text-slate-600">
+                Selected Recipients ({activeRecipients.length} of {recipients.length}) — click to include/exclude:
+              </p>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setExcludedKeys(new Set())}
+                  disabled={excludedKeys.size === 0}
+                  className="px-2.5 py-1 rounded-md border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExcludedKeys(new Set(recipients.map((r) => r.key)))}
+                  disabled={activeRecipients.length === 0}
+                  className="px-2.5 py-1 rounded-md border border-slate-300 bg-white text-[11px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                >
+                  De-select All
+                </button>
+              </div>
+            </div>
             <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
               {recipients.map((r) => {
                 const included = !excludedKeys.has(r.key);

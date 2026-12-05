@@ -12,19 +12,18 @@ import {
   Settings,
   Plus,
   ChevronDown,
-  HardDriveDownload,
-  Upload,
-  Download,
-  Printer,
-  FileDown,
   HelpCircle,
   Home,
   ShieldAlert,
-  FileJson,
+  ZoomIn,
+  ZoomOut,
+  Building2,
 } from 'lucide-react';
 import type {
   AdminStatus,
   AppView,
+  CommunityContact,
+  CommunityContactInput,
   DashboardSummary,
   Donation,
   DonationInput,
@@ -53,6 +52,10 @@ import { DonationFormModal, DonationsView } from './views/DonationsView';
 import { ThankYouView } from './views/ThankYouView';
 import { GrantorFormModal, GrantorsView } from './views/GrantorsView';
 import { GrantFormModal, GrantsView } from './views/GrantsView';
+import {
+  CommunityContactFormModal,
+  CommunityDirectoryView,
+} from './views/CommunityDirectoryView';
 import { FundsView } from './views/FundsView';
 import { ReportsView } from './views/ReportsView';
 import { MailingLabelsView } from './views/MailingLabelsView';
@@ -91,12 +94,14 @@ export const App: React.FC = () => {
   });
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [zoomFactor, setZoomFactor] = useState<number>(1.0);
   const [donors, setDonors] = useState<Donor[]>([]);
   const [donations, setDonations] = useState<Donation[]>([]);
   const [funds, setFunds] = useState<Fund[]>([]);
   const [grantors, setGrantors] = useState<Grantor[]>([]);
   const [grants, setGrants] = useState<GrantApplication[]>([]);
   const [grantPayments, setGrantPayments] = useState<GrantPayment[]>([]);
+  const [communityContacts, setCommunityContacts] = useState<CommunityContact[]>([]);
 
   // Global Quick Modals
   const [quickDonorOpen, setQuickDonorOpen] = useState(false);
@@ -104,6 +109,7 @@ export const App: React.FC = () => {
   const [preselectedDonorId, setPreselectedDonorId] = useState<number | null>(null);
   const [quickGrantorOpen, setQuickGrantorOpen] = useState(false);
   const [quickGrantOpen, setQuickGrantOpen] = useState(false);
+  const [quickCommunityOpen, setQuickCommunityOpen] = useState(false);
   const [preselectedGrantorId, setPreselectedGrantorId] = useState<number | null>(null);
   const [triggerNewFundModal, setTriggerNewFundModal] = useState(false);
   const [importCenterOpen, setImportCenterOpen] = useState(false);
@@ -112,7 +118,6 @@ export const App: React.FC = () => {
 
   // Top Header Dropdowns
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
-  const [fileMenuOpen, setFileMenuOpen] = useState(false);
 
   // Toast Notifications
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -137,6 +142,7 @@ export const App: React.FC = () => {
         grantorsData,
         grantsData,
         grantPaymentsData,
+        communityData,
       ] = await Promise.all([
         api.getOrgSettings(),
         api.getAdminStatus(),
@@ -148,6 +154,7 @@ export const App: React.FC = () => {
         api.listGrantors(),
         api.listGrantApplications(),
         api.listGrantPayments(),
+        api.listCommunityContacts({ status: 'All' }),
       ]);
       setOrg(orgData);
       setAdminStatus(adminData);
@@ -159,6 +166,7 @@ export const App: React.FC = () => {
       setGrantors(grantorsData);
       setGrants(grantsData);
       setGrantPayments(grantPaymentsData);
+      setCommunityContacts(communityData);
       setInitialLoaded(true);
     } catch (err) {
       console.error('Habitat-Track refreshAll error:', err);
@@ -174,6 +182,20 @@ export const App: React.FC = () => {
     });
     return unsubDb;
   }, [refreshAll]);
+
+  useEffect(() => {
+    api.getZoomFactor().then(setZoomFactor).catch(() => {});
+    return api.onZoomChanged(setZoomFactor);
+  }, []);
+
+  const handleSetZoom = useCallback(async (nextFactor: number) => {
+    try {
+      const applied = await api.setZoomFactor(nextFactor);
+      setZoomFactor(applied);
+    } catch {
+      // Ignore if running outside Electron
+    }
+  }, []);
 
   // CSV & JSON Export / Import Handlers
   const handleExportDonorsCsv = useCallback(async () => {
@@ -361,6 +383,80 @@ export const App: React.FC = () => {
     }
   }, [refreshAll, notify]);
 
+  const handleImportCommunityCsv = useCallback(async () => {
+    try {
+      const res = await api.importCommunityCsvDialog();
+      if (!res.canceled) {
+        await refreshAll();
+        const count = res.communityContactsImported || 0;
+        if (count > 0) {
+          setView('community');
+          notify(
+            'success',
+            `Imported ${count} community contact(s)${
+              res.skipped ? ` (${res.skipped} empty rows skipped)` : ''
+            }`
+          );
+        } else {
+          notify('error', 'No community contact records could be parsed from CSV.');
+        }
+      }
+    } catch (err) {
+      notify('error', `Community CSV import failed: ${(err as Error).message}`);
+    }
+  }, [refreshAll, notify]);
+
+  const handleExportCommunityCsv = useCallback(async () => {
+    const csv = toCsvString(
+      [
+        'ID',
+        'Organization',
+        'First Name',
+        'Last Name',
+        'Title',
+        'Email',
+        'Phone',
+        'Address Line 1',
+        'Address Line 2',
+        'City',
+        'State',
+        'Postal Code',
+        'Country',
+        'Category',
+        'Opt-In Email',
+        'Opt-In Mail',
+        'Status',
+        'Tags',
+        'Notes',
+      ],
+      communityContacts.map((c) => [
+        c.id,
+        c.organization_name,
+        c.first_name,
+        c.last_name,
+        c.title,
+        c.email,
+        c.phone,
+        c.address_line1,
+        c.address_line2,
+        c.city,
+        c.state,
+        c.postal_code,
+        c.country,
+        c.category,
+        c.opt_in_email ? 'Yes' : 'No',
+        c.opt_in_mail ? 'Yes' : 'No',
+        c.status,
+        c.tags,
+        c.notes,
+      ])
+    );
+    const res = await api.saveCsvFile('Habitat-Track-Community-Directory.csv', csv);
+    if (!res.canceled) {
+      notify('success', `Exported ${communityContacts.length} community contact(s) to ${res.filePath}`);
+    }
+  }, [communityContacts, notify]);
+
   const handleImportGrantsCsv = useCallback(async () => {
     try {
       const res = await api.importGrantsCsvDialog();
@@ -463,6 +559,8 @@ export const App: React.FC = () => {
         } else if (cmd.modal === 'new-fund') {
           setView('funds');
           setTriggerNewFundModal(true);
+        } else if (cmd.modal === 'new-community-contact') {
+          setQuickCommunityOpen(true);
         } else if (cmd.modal === 'import-center') {
           setImportCenterOpen(true);
         } else if (cmd.modal === 'admin-zero-out') {
@@ -471,12 +569,10 @@ export const App: React.FC = () => {
         } else if (cmd.modal === 'about') setAboutOpen(true);
       } else if (cmd.type === 'action') {
         if (cmd.action === 'backup-db') handleBackupDb();
-        else if (cmd.action === 'import-donors-csv') handleImportDonorsCsv();
         else if (cmd.action === 'import-donations-csv') handleImportDonationsCsv();
         else if (cmd.action === 'import-grants-csv') handleImportGrantsCsv();
         else if (cmd.action === 'import-json-archive') handleImportJsonArchive();
         else if (cmd.action === 'export-json-archive') handleExportJsonArchive();
-        else if (cmd.action === 'export-donors-csv') handleExportDonorsCsv();
         else if (cmd.action === 'export-donations-csv') handleExportDonationsCsv();
         else if (cmd.action === 'export-grants-csv') handleExportGrantsCsv();
         else if (cmd.action === 'export-pdf') handleExportPdf();
@@ -486,12 +582,10 @@ export const App: React.FC = () => {
     return unsubscribe;
   }, [
     handleBackupDb,
-    handleImportDonorsCsv,
     handleImportDonationsCsv,
     handleImportGrantsCsv,
     handleImportJsonArchive,
     handleExportJsonArchive,
-    handleExportDonorsCsv,
     handleExportDonationsCsv,
     handleExportGrantsCsv,
     handleExportPdf,
@@ -607,6 +701,32 @@ export const App: React.FC = () => {
     await refreshAll();
   };
 
+  const handleSaveCommunityContact = async (
+    input: CommunityContactInput,
+    id?: number
+  ) => {
+    if (id) {
+      await api.updateCommunityContact(id, input);
+      notify('success', 'Community contact updated');
+    } else {
+      await api.createCommunityContact(input);
+      notify('success', 'Community contact added');
+    }
+    await refreshAll();
+  };
+
+  const handleDeleteCommunityContact = async (id: number) => {
+    await api.deleteCommunityContact(id);
+    notify('info', 'Community contact deleted');
+    await refreshAll();
+  };
+
+  const handlePromoteCommunityContact = async (id: number) => {
+    const donor = await api.promoteCommunityContactToDonor(id);
+    notify('success', `Created donor profile for "${donor.display_name}"`);
+    await refreshAll();
+  };
+
   if (!initialLoaded) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
@@ -718,6 +838,17 @@ export const App: React.FC = () => {
       ],
     },
     {
+      label: 'Community & Outreach',
+      items: [
+        {
+          id: 'community',
+          title: 'Community Directory',
+          icon: <Building2 className="w-4 h-4" />,
+          badge: communityContacts.length,
+        },
+      ],
+    },
+    {
       label: 'Output & Settings',
       items: [
         {
@@ -754,7 +885,6 @@ export const App: React.FC = () => {
       className="h-screen w-screen flex overflow-hidden bg-slate-50"
       onClick={() => {
         if (createMenuOpen) setCreateMenuOpen(false);
-        if (fileMenuOpen) setFileMenuOpen(false);
       }}
     >
       {/* Left Navigation Sidebar */}
@@ -768,7 +898,7 @@ export const App: React.FC = () => {
               Habitat-Track
             </div>
             <div className="text-[11px] text-emerald-400 font-medium truncate">
-              Non-Profit CRM &amp; Grants
+              Donor CRM &amp; Grant Management
             </div>
           </div>
         </div>
@@ -851,13 +981,49 @@ export const App: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
+            {/* Accessibility Zoom Controls */}
+            <div
+              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-xs"
+              role="group"
+              aria-label="Interface Zoom"
+            >
+              <button
+                type="button"
+                onClick={() => handleSetZoom(zoomFactor - 0.1)}
+                disabled={zoomFactor <= 0.75}
+                title="Zoom Out (Ctrl+-)"
+                aria-label="Zoom Out"
+                className="px-2 py-1.5 hover:bg-slate-200/70 disabled:opacity-40 rounded-l-lg transition"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetZoom(1.0)}
+                title="Reset Zoom to 100% (Ctrl+0)"
+                aria-label={`Current zoom ${Math.round(zoomFactor * 100)}%, click to reset to 100%`}
+                className="px-2 py-1.5 font-semibold tabular-nums hover:bg-slate-200/70 border-x border-slate-200 min-w-[3.25rem] text-center transition"
+              >
+                {Math.round(zoomFactor * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetZoom(zoomFactor + 0.1)}
+                disabled={zoomFactor >= 2.5}
+                title="Zoom In (Ctrl+=)"
+                aria-label="Zoom In"
+                className="px-2 py-1.5 hover:bg-slate-200/70 disabled:opacity-40 rounded-r-lg transition"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
             {/* Quick Create Menu */}
             <div className="relative" onClick={(e) => e.stopPropagation()}>
               <button
                 type="button"
                 onClick={() => {
                   setCreateMenuOpen(!createMenuOpen);
-                  setFileMenuOpen(false);
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
               >
@@ -924,130 +1090,15 @@ export const App: React.FC = () => {
                   >
                     New Fund / Campaign...
                   </button>
-                </div>
-              )}
-            </div>
-
-            {/* File, Import/Export & Backup Menu */}
-            <div className="relative" onClick={(e) => e.stopPropagation()}>
-              <button
-                type="button"
-                onClick={() => {
-                  setFileMenuOpen(!fileMenuOpen);
-                  setCreateMenuOpen(false);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-semibold hover:bg-slate-200 transition"
-              >
-                File &amp; Tools
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-              {fileMenuOpen && (
-                <div className="absolute right-0 mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 text-xs z-40">
                   <button
                     type="button"
                     onClick={() => {
-                      setFileMenuOpen(false);
-                      setImportCenterOpen(true);
+                      setCreateMenuOpen(false);
+                      setQuickCommunityOpen(true);
                     }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center justify-between text-emerald-800 font-semibold"
+                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 text-slate-700 font-medium"
                   >
-                    <span className="flex items-center gap-2">
-                      <Upload className="w-3.5 h-3.5 text-emerald-600" />
-                      Import Data Wizard...
-                    </span>
-                    <span className="text-[10px] text-slate-400">Ctrl+I</span>
-                  </button>
-                  <div className="my-1 border-t border-slate-100" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFileMenuOpen(false);
-                      handleExportDonorsCsv();
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                  >
-                    <Download className="w-3.5 h-3.5 text-slate-400" />
-                    Export Donors CSV...
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFileMenuOpen(false);
-                      handleExportDonationsCsv();
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                  >
-                    <Download className="w-3.5 h-3.5 text-slate-400" />
-                    Export Donations CSV...
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFileMenuOpen(false);
-                      handleExportGrantsCsv();
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                  >
-                    <Download className="w-3.5 h-3.5 text-slate-400" />
-                    Export Grants CSV...
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFileMenuOpen(false);
-                      handleExportJsonArchive();
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                  >
-                    <FileJson className="w-3.5 h-3.5 text-slate-400" />
-                    Export Full JSON Archive...
-                  </button>
-                  <div className="my-1 border-t border-slate-100" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFileMenuOpen(false);
-                      handleExportPdf();
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                  >
-                    <FileDown className="w-3.5 h-3.5 text-slate-400" />
-                    Save Current View as PDF...
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFileMenuOpen(false);
-                      handlePrint();
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-slate-400" />
-                    Print Current View...
-                  </button>
-                  <div className="my-1 border-t border-slate-100" />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFileMenuOpen(false);
-                      handleBackupDb();
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 font-medium"
-                  >
-                    <HardDriveDownload className="w-3.5 h-3.5 text-emerald-600" />
-                    Backup SQLite Database...
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFileMenuOpen(false);
-                      setHighlightAdminZeroOut(true);
-                      setView('admin');
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-rose-50 flex items-center gap-2 text-rose-700 font-medium"
-                  >
-                    <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
-                    Admin: Zero Out for New Org...
+                    New Community Contact...
                   </button>
                 </div>
               )}
@@ -1089,8 +1140,6 @@ export const App: React.FC = () => {
                 setPreselectedDonorId(donorId);
                 setQuickDonationOpen(true);
               }}
-              onImportCsv={handleImportDonorsCsv}
-              onExportCsv={handleExportDonorsCsv}
             />
           )}
 
@@ -1148,6 +1197,16 @@ export const App: React.FC = () => {
             />
           )}
 
+          {view === 'community' && (
+            <CommunityDirectoryView
+              contacts={communityContacts}
+              onSaveContact={handleSaveCommunityContact}
+              onDeleteContact={handleDeleteCommunityContact}
+              onPromoteToDonor={handlePromoteCommunityContact}
+              onNotify={notify}
+            />
+          )}
+
           {view === 'funds' && (
             <FundsView
               funds={funds}
@@ -1201,6 +1260,10 @@ export const App: React.FC = () => {
               highlightZeroOut={highlightAdminZeroOut}
               onBackupDb={handleBackupDb}
               onExportJsonArchive={handleExportJsonArchive}
+              onImportDonorsCsv={handleImportDonorsCsv}
+              onExportDonorsCsv={handleExportDonorsCsv}
+              onImportCommunityCsv={handleImportCommunityCsv}
+              onExportCommunityCsv={handleExportCommunityCsv}
               onAfterZeroOut={async () => {
                 setView('dashboard');
                 await refreshAll();
@@ -1226,6 +1289,7 @@ export const App: React.FC = () => {
         onImportDonorsCsv={handleImportDonorsCsv}
         onImportDonationsCsv={handleImportDonationsCsv}
         onImportGrantsCsv={handleImportGrantsCsv}
+        onImportCommunityCsv={handleImportCommunityCsv}
         onImportJsonArchive={handleImportJsonArchive}
         onRestoreSqlite={
           adminStatus.isDatabaseEmpty ? handleEmptyDbRestoreSqlite : undefined
@@ -1238,6 +1302,13 @@ export const App: React.FC = () => {
         editingDonor={null}
         onClose={() => setQuickDonorOpen(false)}
         onSave={handleSaveDonor}
+      />
+
+      <CommunityContactFormModal
+        open={quickCommunityOpen}
+        editingContact={null}
+        onClose={() => setQuickCommunityOpen(false)}
+        onSave={handleSaveCommunityContact}
       />
 
       <DonationFormModal
@@ -1272,8 +1343,8 @@ export const App: React.FC = () => {
       {/* About & Shortcuts Modal */}
       <Modal
         open={aboutOpen}
-        title="About Habitat-Track — Non-Profit Donor & Grant Management"
-        subtitle="Self-contained desktop software for Linux and Windows"
+        title="About Habitat-Track — Donation & Grant Management"
+        subtitle="Desktop software for Linux and Windows"
         maxWidthClass="max-w-lg"
         onClose={() => setAboutOpen(false)}
       >
