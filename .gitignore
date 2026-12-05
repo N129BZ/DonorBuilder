@@ -10,3 +10,4 @@ playwright-report/
 #vite.config.ts
 *.log
 .DS_Store
+MasterDonorList.csv
