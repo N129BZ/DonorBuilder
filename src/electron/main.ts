@@ -601,7 +601,8 @@ function registerIpcHandlers(): void {
 }
 
 function createWindow(): void {
-  const iconCandidate = path.join(__dirname, '../../build/icon.png');
+  const iconFile = process.platform === 'win32' ? '../../build/icon.ico' : '../../build/icon.png';
+  const iconCandidate = path.join(__dirname, iconFile);
   mainWindow = new BrowserWindow({
     width: 1380,
     height: 880,
@@ -645,6 +646,10 @@ if (
     process.env.DONORTRACK_NO_SANDBOX === '1')
 ) {
   app.commandLine.appendSwitch('no-sandbox');
+}
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('org.donorbuilder.desktop');
 }
 
 app.whenReady().then(() => {

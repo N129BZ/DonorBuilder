@@ -59,6 +59,7 @@
       "dist/**/*",
       "dist-electron/**/*",
       "build/icon.png",
+      "build/icon.ico",
       "package.json"
     ],
     "linux": {
@@ -90,8 +91,7 @@
       }
     },
     "win": {
-      "icon": "build/icon.png",
-      "signAndEditExecutable": false,
+      "icon": "build/icon.ico",
       "target": [
         {
           "target": "nsis",
