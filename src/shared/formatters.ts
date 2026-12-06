@@ -105,6 +105,15 @@ export function formatDateDisplay(isoDate: string | undefined | null): string {
   });
 }
 
+export function isUnvaluedInKindDonation(
+  donation: Pick<Donation, 'payment_method' | 'donation_type' | 'amount'>
+): boolean {
+  return (
+    (donation.payment_method === 'In-Kind' || donation.donation_type === 'In-Kind') &&
+    Number(donation.amount || 0) <= 0
+  );
+}
+
 export function renderThankYouLetterBody(
   donation: Donation,
   org: OrgSettings,
@@ -121,16 +130,27 @@ export function renderThankYouLetterBody(
     donation.donor_display_name ||
     'Valued Supporter';
   const fundName = donation.fund_name || 'General Operating Fund';
-  const amountStr = formatCurrency(donation.amount, org.currency_symbol || '$');
-  const deductibleStr = formatCurrency(
-    donation.tax_deductible_amount,
-    org.currency_symbol || '$'
-  );
+  const unvaluedInKind = isUnvaluedInKindDonation(donation);
+  const inKindDesc = (donation.in_kind_description || '').trim();
+  const amountStr = unvaluedInKind
+    ? inKindDesc
+      ? `an in-kind gift (${inKindDesc})`
+      : 'an in-kind non-cash gift'
+    : formatCurrency(donation.amount, org.currency_symbol || '$');
+  const deductibleStr = unvaluedInKind
+    ? 'Non-Cash (Donor Valued)'
+    : formatCurrency(donation.tax_deductible_amount, org.currency_symbol || '$');
   const dateStr = formatDateDisplay(donation.donation_date);
 
   const orgName = org.org_name || 'Our Organization';
   let taxNote = org.tax_statement_boilerplate || '';
-  if (donation.goods_services_provided && donation.goods_services_value > 0) {
+  if (unvaluedInKind) {
+    taxNote = `No goods or services were provided in exchange for this non-cash contribution${
+      inKindDesc ? ` (${inKindDesc})` : ''
+    }. In accordance with IRS regulations, ${orgName} (EIN: ${
+      org.ein || 'On File'
+    }) does not assign a dollar value to in-kind donations; please consult your tax advisor regarding deductibility.`;
+  } else if (donation.goods_services_provided && donation.goods_services_value > 0) {
     const goodsVal = formatCurrency(donation.goods_services_value, org.currency_symbol || '$');
     taxNote = `In accordance with IRS regulations, we estimate the fair market value of goods or services provided in exchange for this contribution (${
       donation.goods_services_description || 'benefit provided'
@@ -163,6 +183,7 @@ export function renderThankYouLetterBody(
     .replace(/\{\{org_name\}\}/g, orgName)
     .replace(/\{\{ein\}\}/g, org.ein || 'On File')
     .replace(/\{\{tribute_note\}\}/g, tributeSentence)
+    .replace(/\{\{in_kind_description\}\}/g, inKindDesc)
     .replace(/\{\{tax_statement\}\}/g, taxNote)
     .replace(/\{\{signatory_name\}\}/g, org.signatory_name || 'Executive Director')
     .replace(/\{\{signatory_title\}\}/g, org.signatory_title || '');

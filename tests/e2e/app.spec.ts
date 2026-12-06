@@ -535,3 +535,45 @@ test('Thank-you letter logo placeholder renders HLHFH-logo.png and saves adjusta
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Records In-Kind donation without dollar value and renders item description on receipt', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'donorbuilder-e2e-inkind-'));
+  const dbPath = path.join(tmpDir, 'e2e-inkind.sqlite');
+
+  const cleanEnv = { ...process.env };
+  delete cleanEnv.ELECTRON_RUN_AS_NODE;
+
+  const app = await electron.launch({
+    args: ['--no-sandbox', `--user-data-dir=${path.join(tmpDir, 'userdata')}`, '.'],
+    cwd: path.resolve(__dirname, '../..'),
+    env: {
+      ...cleanEnv,
+      HABITATTRACK_DB_PATH: dbPath,
+      HABITATTRACK_NO_SANDBOX: '1',
+    },
+  });
+
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 1380, height: 880 });
+
+    await page.getByRole('button', { name: /Load Sample Demo Organization/i }).click();
+    await page.getByRole('button', { name: /Donations Ledger/i }).click();
+    await page.getByRole('button', { name: /Record Donation/i }).click();
+
+    await page.locator('form select').nth(2).selectOption('In-Kind');
+    await expect(page.getByPlaceholder(/12 boxes of framing lumber/i)).toBeVisible();
+    await page.getByPlaceholder(/12 boxes of framing lumber/i).fill('24 boxes of ceramic tile');
+    await page.getByRole('button', { name: /Save Donation/i }).click();
+
+    await expect(page.getByText('24 boxes of ceramic tile')).toBeVisible();
+    await expect(page.getByText('In-Kind (Non-Cash)').first()).toBeVisible();
+
+    await page.getByTitle('Generate / Print Thank-You Letter & Tax Receipt').first().click();
+    await expect(page.getByText(/does not assign a dollar value to in-kind donations/i)).toBeVisible();
+    await expect(page.getByText('Donor Valued (Non-Cash)')).toBeVisible();
+  } finally {
+    await app.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

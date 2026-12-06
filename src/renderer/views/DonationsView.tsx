@@ -25,6 +25,7 @@ import type {
 import {
   formatCurrency,
   formatDateDisplay,
+  isUnvaluedInKindDonation,
 } from '../../shared/formatters';
 import { ThankYouLetterSheet } from '../components/ThankYouLetterSheet';
 import { ConfirmModal, inputCls, labelCls, Modal, ThankYouBadge } from '../components/ui';
@@ -111,6 +112,8 @@ export const DonationFormModal: React.FC<{
   }, [editingDonation, preselectedDonorId, open, donors, funds]);
 
   const sym = org.currency_symbol || '$';
+  const isInKind =
+    form.payment_method === 'In-Kind' || form.donation_type === 'In-Kind';
 
   const handleAmountOrBenefitChange = (
     nextAmount: number,
@@ -198,17 +201,20 @@ export const DonationFormModal: React.FC<{
               />
             </div>
             <div>
-              <label className={labelCls}>Gift Amount ({sym}) *</label>
+              <label className={labelCls}>
+                {isInKind ? `Estimated Value (${sym}) — Optional` : `Gift Amount (${sym}) *`}
+              </label>
               <input
                 type="number"
-                required
+                required={!isInKind}
                 min="0"
                 step="0.01"
                 className={inputCls}
-                value={form.amount}
+                value={isInKind && form.amount === 0 ? '' : form.amount}
+                placeholder={isInKind ? 'Optional (no $ value)' : undefined}
                 onChange={(e) =>
                   handleAmountOrBenefitChange(
-                    Number(e.target.value),
+                    e.target.value === '' ? 0 : Number(e.target.value),
                     form.goods_services_provided,
                     form.goods_services_value
                   )
@@ -220,9 +226,17 @@ export const DonationFormModal: React.FC<{
               <select
                 className={inputCls}
                 value={form.payment_method}
-                onChange={(e) =>
-                  setForm({ ...form, payment_method: e.target.value as PaymentMethod })
-                }
+                onChange={(e) => {
+                  const nextMethod = e.target.value as PaymentMethod;
+                  const switchingToInKind = nextMethod === 'In-Kind' && !isInKind && !editingDonation;
+                  setForm({
+                    ...form,
+                    payment_method: nextMethod,
+                    donation_type:
+                      nextMethod === 'In-Kind' ? 'In-Kind' : form.donation_type,
+                    ...(switchingToInKind ? { amount: 0, tax_deductible_amount: 0 } : {}),
+                  });
+                }}
               >
                 <option value="Check">Check</option>
                 <option value="Credit/Debit Card">Credit/Debit Card</option>
@@ -252,9 +266,17 @@ export const DonationFormModal: React.FC<{
               <select
                 className={inputCls}
                 value={form.donation_type}
-                onChange={(e) =>
-                  setForm({ ...form, donation_type: e.target.value as DonationType })
-                }
+                onChange={(e) => {
+                  const nextType = e.target.value as DonationType;
+                  const switchingToInKind = nextType === 'In-Kind' && !isInKind && !editingDonation;
+                  setForm({
+                    ...form,
+                    donation_type: nextType,
+                    payment_method:
+                      nextType === 'In-Kind' ? 'In-Kind' : form.payment_method,
+                    ...(switchingToInKind ? { amount: 0, tax_deductible_amount: 0 } : {}),
+                  });
+                }}
               >
                 <option value="One-Time">One-Time</option>
                 <option value="Recurring">Recurring / Monthly</option>
@@ -283,6 +305,24 @@ export const DonationFormModal: React.FC<{
               />
             </div>
           </div>
+
+          {isInKind && (
+            <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 space-y-1.5">
+              <label className={labelCls}>In-Kind Item Description *</label>
+              <input
+                required
+                className={inputCls}
+                value={form.in_kind_description}
+                onChange={(e) =>
+                  setForm({ ...form, in_kind_description: e.target.value })
+                }
+                placeholder="e.g., 12 boxes of framing lumber, 1 commercial printer"
+              />
+              <p className="text-[11px] text-amber-800">
+                IRS compliance: Describe the donated items; leave Estimated Value blank to record without assigning a dollar value.
+              </p>
+            </div>
+          )}
 
           {/* Tribute & Quid Pro Quo */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -528,6 +568,7 @@ export const DonationsView: React.FC<{
         dn.reference_number,
         dn.campaign_name,
         dn.payment_method,
+        dn.in_kind_description,
         dn.tribute_name,
       ]
         .join(' ')
@@ -697,6 +738,11 @@ export const DonationsView: React.FC<{
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
                       <div>{dn.payment_method}</div>
+                      {dn.in_kind_description && (
+                        <div className="text-[11px] text-amber-700 font-medium">
+                          {dn.in_kind_description}
+                        </div>
+                      )}
                       {dn.reference_number && (
                         <div className="text-[11px] text-slate-400 font-mono">
                           {dn.reference_number}
@@ -704,13 +750,21 @@ export const DonationsView: React.FC<{
                       )}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <div className="font-bold text-slate-900">
-                        {formatCurrency(dn.amount, sym)}
-                      </div>
-                      {dn.goods_services_provided && (
-                        <div className="text-[10px] text-slate-400">
-                          Ded: {formatCurrency(dn.tax_deductible_amount, sym)}
-                        </div>
+                      {isUnvaluedInKindDonation(dn) ? (
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                          In-Kind (Non-Cash)
+                        </span>
+                      ) : (
+                        <>
+                          <div className="font-bold text-slate-900">
+                            {formatCurrency(dn.amount, sym)}
+                          </div>
+                          {dn.goods_services_provided && (
+                            <div className="text-[10px] text-slate-400">
+                              Ded: {formatCurrency(dn.tax_deductible_amount, sym)}
+                            </div>
+                          )}
+                        </>
                       )}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">

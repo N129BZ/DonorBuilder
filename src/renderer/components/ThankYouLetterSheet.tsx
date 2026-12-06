@@ -3,6 +3,7 @@ import type { Donation, OrgSettings } from '../../shared/types';
 import {
   formatCurrency,
   formatDateDisplay,
+  isUnvaluedInKindDonation,
   renderThankYouLetterBody,
 } from '../../shared/formatters';
 
@@ -203,13 +204,21 @@ export const ThankYouLetterSheet: React.FC<{
             <span className="font-semibold">{formatDateDisplay(donation.donation_date)}</span>
           </div>
           <div>
-            <span className="text-slate-500 block">Gift Amount</span>
-            <span className="font-semibold">{formatCurrency(donation.amount, sym)}</span>
+            <span className="text-slate-500 block">
+              {isUnvaluedInKindDonation(donation) ? 'In-Kind Gift' : 'Gift Amount'}
+            </span>
+            <span className="font-semibold">
+              {isUnvaluedInKindDonation(donation)
+                ? donation.in_kind_description || 'Non-Cash Item'
+                : formatCurrency(donation.amount, sym)}
+            </span>
           </div>
           <div>
             <span className="text-slate-500 block">Tax-Deductible</span>
             <span className="font-bold text-emerald-800">
-              {formatCurrency(donation.tax_deductible_amount, sym)}
+              {isUnvaluedInKindDonation(donation)
+                ? 'Donor Valued (Non-Cash)'
+                : formatCurrency(donation.tax_deductible_amount, sym)}
             </span>
           </div>
         </div>

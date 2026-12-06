@@ -641,4 +641,60 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
     expect(reloaded.thank_you_signature_size).toBe(40);
     expect(reloaded.thank_you_signature_color).toBe('#14532d');
   });
+
+  it('records unvalued In-Kind donations without a dollar amount and preserves in_kind_description', () => {
+    const donor = db.createDonor({
+      donor_type: 'Business',
+      organization_name: 'Oakridge Lumber Supply',
+      first_name: '',
+      last_name: '',
+      title: '',
+      salutation: '',
+      envelope_name: '',
+      email: '',
+      phone: '',
+      address_line1: '100 Mill Rd',
+      address_line2: '',
+      city: 'Marble Falls',
+      state: 'TX',
+      postal_code: '78654',
+      country: 'USA',
+      stewardship_tier: 'Standard',
+      status: 'Active',
+      do_not_mail: false,
+      do_not_email: false,
+      tags: '',
+      notes: '',
+    });
+
+    const inKind = db.createDonation({
+      donor_id: donor.id,
+      fund_id: null,
+      donation_date: '2026-12-06',
+      amount: 0,
+      payment_method: 'In-Kind',
+      reference_number: 'IK-001',
+      donation_type: 'In-Kind',
+      campaign_name: 'Build Day',
+      is_anonymous: false,
+      goods_services_provided: false,
+      goods_services_description: '',
+      goods_services_value: 0,
+      in_kind_description: '12 pallets of roofing shingles',
+      tribute_type: '',
+      tribute_name: '',
+      thank_you_status: 'Pending',
+      thank_you_sent_date: '',
+      thank_you_method: '',
+      thank_you_sent_by: '',
+      receipt_number: '',
+      notes: 'Delivered to job site',
+    });
+
+    expect(inKind.amount).toBe(0);
+    expect(inKind.tax_deductible_amount).toBe(0);
+    expect(inKind.payment_method).toBe('In-Kind');
+    expect(inKind.donation_type).toBe('In-Kind');
+    expect(inKind.in_kind_description).toBe('12 pallets of roofing shingles');
+  });
 });

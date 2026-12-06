@@ -12,7 +12,12 @@ import type {
   OrgSettings,
   ReportsBundle,
 } from '../../shared/types';
-import { formatCurrency, formatDateDisplay, toCsvString } from '../../shared/formatters';
+import {
+  formatCurrency,
+  formatDateDisplay,
+  isUnvaluedInKindDonation,
+  toCsvString,
+} from '../../shared/formatters';
 import { api } from '../api';
 import { GrantStatusBadge, inputCls, labelCls } from '../components/ui';
 
@@ -791,11 +796,24 @@ export const ReportsView: React.FC<{
                       <tr key={dn.id}>
                         <td className="px-3 py-2">{formatDateDisplay(dn.donation_date)}</td>
                         <td className="px-3 py-2 font-mono">{dn.receipt_number}</td>
-                        <td className="px-3 py-2">{dn.fund_name}</td>
+                        <td className="px-3 py-2">
+                          <div>{dn.fund_name}</div>
+                          {dn.in_kind_description && (
+                            <div className="text-[11px] text-slate-500">
+                              In-Kind: {dn.in_kind_description}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-3 py-2">{dn.payment_method}</td>
-                        <td className="px-3 py-2 text-right">{formatCurrency(dn.amount, sym)}</td>
+                        <td className="px-3 py-2 text-right">
+                          {isUnvaluedInKindDonation(dn)
+                            ? 'In-Kind (Non-Cash)'
+                            : formatCurrency(dn.amount, sym)}
+                        </td>
                         <td className="px-3 py-2 text-right font-semibold">
-                          {formatCurrency(dn.tax_deductible_amount, sym)}
+                          {isUnvaluedInKindDonation(dn)
+                            ? 'Donor Valued'
+                            : formatCurrency(dn.tax_deductible_amount, sym)}
                         </td>
                       </tr>
                     ))}

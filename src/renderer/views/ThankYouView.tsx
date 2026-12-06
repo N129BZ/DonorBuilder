@@ -20,6 +20,7 @@ import type {
 import {
   formatCurrency,
   formatDateDisplay,
+  isUnvaluedInKindDonation,
 } from '../../shared/formatters';
 import { ThankYouLetterSheet } from '../components/ThankYouLetterSheet';
 import { inputCls, labelCls, ThankYouBadge } from '../components/ui';
@@ -338,9 +339,20 @@ export const ThankYouView: React.FC<{
                             .join(', ') || 'No street address on file'}
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 text-slate-700">{d.fund_name}</td>
+                      <td className="px-3 py-2.5 text-slate-700">
+                        <div>{d.fund_name}</div>
+                        {d.in_kind_description && (
+                          <div className="text-[11px] text-amber-700">{d.in_kind_description}</div>
+                        )}
+                      </td>
                       <td className="px-3 py-2.5 text-right font-bold text-slate-900">
-                        {formatCurrency(d.amount, sym)}
+                        {isUnvaluedInKindDonation(d) ? (
+                          <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">
+                            In-Kind
+                          </span>
+                        ) : (
+                          formatCurrency(d.amount, sym)
+                        )}
                       </td>
                       <td className="px-3 py-2.5">
                         <ThankYouBadge
