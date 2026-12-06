@@ -71,6 +71,12 @@ With warm appreciation,
 {{org_name}}`,
   tax_statement_boilerplate:
     'No goods or services were provided in exchange for this contribution. {{org_name}} is a registered 501(c)(3) tax-exempt non-profit organization (EIN: {{ein}}). Please retain this letter for your tax records.',
+  thank_you_logo_enabled: true,
+  thank_you_logo_url: './HLHFH-logo.png',
+  thank_you_logo_position: 'top-left',
+  thank_you_logo_height: 56,
+  thank_you_logo_offset_x: 0,
+  thank_you_logo_offset_y: 0,
   fiscal_year_start_month: 1,
   currency_symbol: '$',
   org_initialized: false,
@@ -377,6 +383,26 @@ export class DonorDatabase {
       thank_you_template: map.thank_you_template ?? BLANK_ORG_SETTINGS.thank_you_template,
       tax_statement_boilerplate:
         map.tax_statement_boilerplate ?? BLANK_ORG_SETTINGS.tax_statement_boilerplate,
+      thank_you_logo_enabled:
+        map.thank_you_logo_enabled === undefined
+          ? BLANK_ORG_SETTINGS.thank_you_logo_enabled
+          : map.thank_you_logo_enabled !== '0',
+      thank_you_logo_url: map.thank_you_logo_url ?? BLANK_ORG_SETTINGS.thank_you_logo_url,
+      thank_you_logo_position:
+        map.thank_you_logo_position === 'top-center' ||
+        map.thank_you_logo_position === 'top-right' ||
+        map.thank_you_logo_position === 'top-left'
+          ? map.thank_you_logo_position
+          : BLANK_ORG_SETTINGS.thank_you_logo_position,
+      thank_you_logo_height: Number.isFinite(Number(map.thank_you_logo_height))
+        ? Number(map.thank_you_logo_height)
+        : BLANK_ORG_SETTINGS.thank_you_logo_height,
+      thank_you_logo_offset_x: Number.isFinite(Number(map.thank_you_logo_offset_x))
+        ? Number(map.thank_you_logo_offset_x)
+        : BLANK_ORG_SETTINGS.thank_you_logo_offset_x,
+      thank_you_logo_offset_y: Number.isFinite(Number(map.thank_you_logo_offset_y))
+        ? Number(map.thank_you_logo_offset_y)
+        : BLANK_ORG_SETTINGS.thank_you_logo_offset_y,
       fiscal_year_start_month: Number(
         map.fiscal_year_start_month ?? BLANK_ORG_SETTINGS.fiscal_year_start_month
       ),
@@ -393,7 +419,7 @@ export class DonorDatabase {
     try {
       for (const [k, v] of Object.entries(settings)) {
         if (v !== undefined) {
-          if (k === 'org_initialized') {
+          if (k === 'org_initialized' || k === 'thank_you_logo_enabled') {
             upsert.run(k, v ? '1' : '0');
           } else {
             upsert.run(k, String(v));

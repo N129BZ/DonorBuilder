@@ -234,6 +234,119 @@ export const SettingsView: React.FC<{
               </div>
             </div>
 
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-xs font-bold text-slate-800">
+                    Thank-You Letterhead Logo &amp; Positioning
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Customize the logo image and its position on printed/PDF thank-you letters.
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={form.thank_you_logo_enabled !== false}
+                    onChange={(e) =>
+                      setForm({ ...form, thank_you_logo_enabled: e.target.checked })
+                    }
+                    className="rounded border-slate-300 text-emerald-600"
+                  />
+                  Show Logo on Thank-You Letters
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="md:col-span-2">
+                  <label className={labelCls}>Logo Image Path / URL</label>
+                  <div className="flex gap-2">
+                    <input
+                      className={inputCls}
+                      value={form.thank_you_logo_url}
+                      onChange={(e) => setForm({ ...form, thank_you_logo_url: e.target.value })}
+                      placeholder="./HLHFH-logo.png"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, thank_you_logo_url: './HLHFH-logo.png' })}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 shrink-0"
+                    >
+                      Use Default
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className={labelCls}>Alignment</label>
+                  <select
+                    className={inputCls}
+                    value={form.thank_you_logo_position || 'top-left'}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        thank_you_logo_position: e.target.value as OrgSettings['thank_you_logo_position'],
+                      })
+                    }
+                  >
+                    <option value="top-left">Top Left</option>
+                    <option value="top-center">Top Center</option>
+                    <option value="top-right">Top Right</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className={labelCls}>
+                    Logo Height ({form.thank_you_logo_height || 56}px)
+                  </label>
+                  <input
+                    type="range"
+                    min={28}
+                    max={120}
+                    step={2}
+                    value={form.thank_you_logo_height || 56}
+                    onChange={(e) =>
+                      setForm({ ...form, thank_you_logo_height: Number(e.target.value) })
+                    }
+                    className="w-full accent-emerald-600 mt-1"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>
+                    Horizontal Offset ({form.thank_you_logo_offset_x || 0}px)
+                  </label>
+                  <input
+                    type="range"
+                    min={-120}
+                    max={120}
+                    step={2}
+                    value={form.thank_you_logo_offset_x || 0}
+                    onChange={(e) =>
+                      setForm({ ...form, thank_you_logo_offset_x: Number(e.target.value) })
+                    }
+                    className="w-full accent-emerald-600 mt-1"
+                  />
+                </div>
+                <div>
+                  <label className={labelCls}>
+                    Vertical Offset ({form.thank_you_logo_offset_y || 0}px)
+                  </label>
+                  <input
+                    type="range"
+                    min={-40}
+                    max={40}
+                    step={2}
+                    value={form.thank_you_logo_offset_y || 0}
+                    onChange={(e) =>
+                      setForm({ ...form, thank_you_logo_offset_y: Number(e.target.value) })
+                    }
+                    className="w-full accent-emerald-600 mt-1"
+                  />
+                </div>
+              </div>
+            </div>
+
             <div>
               <label className={labelCls}>Thank-You Letter Body Template</label>
               <div className="flex flex-wrap gap-1.5 mb-2">

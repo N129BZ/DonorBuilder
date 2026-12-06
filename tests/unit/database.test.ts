@@ -592,4 +592,34 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
     expect(db.listDonations()[0].amount).toBe(750);
     expect(db.listDonations()[0].fund_name).toBe('Building Fund');
   });
+
+  it('persists thank-you letter logo image and adjustable position settings', () => {
+    const initial = db.getOrgSettings();
+    expect(initial.thank_you_logo_enabled).toBe(true);
+    expect(initial.thank_you_logo_url).toBe('./HLHFH-logo.png');
+    expect(initial.thank_you_logo_position).toBe('top-left');
+    expect(initial.thank_you_logo_height).toBe(56);
+    expect(initial.thank_you_logo_offset_x).toBe(0);
+    expect(initial.thank_you_logo_offset_y).toBe(0);
+
+    const updated = db.updateOrgSettings({
+      thank_you_logo_enabled: false,
+      thank_you_logo_position: 'top-right',
+      thank_you_logo_height: 84,
+      thank_you_logo_offset_x: -24,
+      thank_you_logo_offset_y: 12,
+    });
+    expect(updated.thank_you_logo_enabled).toBe(false);
+    expect(updated.thank_you_logo_position).toBe('top-right');
+    expect(updated.thank_you_logo_height).toBe(84);
+    expect(updated.thank_you_logo_offset_x).toBe(-24);
+    expect(updated.thank_you_logo_offset_y).toBe(12);
+
+    const reloaded = db.getOrgSettings();
+    expect(reloaded.thank_you_logo_enabled).toBe(false);
+    expect(reloaded.thank_you_logo_position).toBe('top-right');
+    expect(reloaded.thank_you_logo_height).toBe(84);
+    expect(reloaded.thank_you_logo_offset_x).toBe(-24);
+    expect(reloaded.thank_you_logo_offset_y).toBe(12);
+  });
 });

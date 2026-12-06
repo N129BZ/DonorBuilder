@@ -80,6 +80,12 @@ const fallbackOrg: OrgSettings = {
   signatory_title: '',
   thank_you_template: '',
   tax_statement_boilerplate: '',
+  thank_you_logo_enabled: true,
+  thank_you_logo_url: './HLHFH-logo.png',
+  thank_you_logo_position: 'top-left',
+  thank_you_logo_height: 56,
+  thank_you_logo_offset_x: 0,
+  thank_you_logo_offset_y: 0,
   fiscal_year_start_month: 1,
   currency_symbol: '$',
   org_initialized: false,
@@ -1200,6 +1206,11 @@ export const App: React.FC = () => {
             <ThankYouView
               donations={donations}
               org={org}
+              onUpdateOrg={async (updated) => {
+                const next = await api.updateOrgSettings(updated);
+                setOrg(next);
+                notify('success', 'Thank-you letter logo settings saved');
+              }}
               onMarkSent={handleMarkThankYouSent}
               onExportPdf={handleExportPdf}
               onPrint={handlePrint}

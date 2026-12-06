@@ -75,6 +75,8 @@ export type GrantStatus =
   | 'Declined'
   | 'Withdrawn';
 
+export type ThankYouLogoPosition = 'top-left' | 'top-center' | 'top-right';
+
 export interface OrgSettings {
   org_name: string;
   tagline: string;
@@ -92,6 +94,12 @@ export interface OrgSettings {
   signatory_title: string;
   thank_you_template: string;
   tax_statement_boilerplate: string;
+  thank_you_logo_enabled: boolean;
+  thank_you_logo_url: string;
+  thank_you_logo_position: ThankYouLogoPosition;
+  thank_you_logo_height: number;
+  thank_you_logo_offset_x: number;
+  thank_you_logo_offset_y: number;
   fiscal_year_start_month: number;
   currency_symbol: string;
   org_initialized?: boolean;

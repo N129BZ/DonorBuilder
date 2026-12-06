@@ -25,8 +25,8 @@ import type {
 import {
   formatCurrency,
   formatDateDisplay,
-  renderThankYouLetterBody,
 } from '../../shared/formatters';
+import { ThankYouLetterSheet } from '../components/ThankYouLetterSheet';
 import { ConfirmModal, inputCls, labelCls, Modal, ThankYouBadge } from '../components/ui';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -844,83 +844,11 @@ export const DonationsView: React.FC<{
           </div>
 
           {/* Printable Letterhead Content */}
-          <div className="space-y-6 text-slate-900">
-            <div className="border-b-2 border-emerald-700 pb-4 flex justify-between items-start">
-              <div>
-                <h2 className="text-xl font-bold text-emerald-900">{org.org_name}</h2>
-                {org.tagline && <p className="text-xs text-slate-600">{org.tagline}</p>}
-              </div>
-              <div className="text-right text-xs text-slate-600">
-                <div>{org.address_line1}</div>
-                <div>
-                  {[org.city, org.state, org.postal_code].filter(Boolean).join(', ')}
-                </div>
-                {org.phone && <div>{org.phone}</div>}
-                {org.ein && <div className="font-semibold">EIN: {org.ein}</div>}
-              </div>
-            </div>
-
-            <div className="flex justify-between text-sm">
-              <div className="space-y-0.5">
-                <div className="font-semibold">{letterDonation.donor_envelope_name}</div>
-                {letterDonation.donor_address_line1 && (
-                  <div>{letterDonation.donor_address_line1}</div>
-                )}
-                {letterDonation.donor_address_line2 && (
-                  <div>{letterDonation.donor_address_line2}</div>
-                )}
-                {(letterDonation.donor_city || letterDonation.donor_state) && (
-                  <div>
-                    {[
-                      letterDonation.donor_city,
-                      letterDonation.donor_state,
-                      letterDonation.donor_postal_code,
-                    ]
-                      .filter(Boolean)
-                      .join(', ')}
-                  </div>
-                )}
-              </div>
-              <div className="text-right text-xs text-slate-600">
-                <div>Date: {formatDateDisplay(todayIso())}</div>
-                <div className="font-mono mt-0.5">Receipt #: {letterDonation.receipt_number}</div>
-              </div>
-            </div>
-
-            <div className="whitespace-pre-line text-sm leading-relaxed">
-              {renderThankYouLetterBody(letterDonation, org)}
-            </div>
-
-            <div className="mt-6 pt-4 border-t border-dashed border-slate-300 bg-slate-50 rounded-lg p-4 text-xs">
-              <div className="font-bold uppercase text-slate-700 mb-2">
-                Official Tax Contribution Receipt Summary
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <span className="text-slate-500 block">Receipt Number</span>
-                  <span className="font-mono font-semibold">{letterDonation.receipt_number}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">Gift Date</span>
-                  <span className="font-semibold">
-                    {formatDateDisplay(letterDonation.donation_date)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">Total Contribution</span>
-                  <span className="font-semibold">
-                    {formatCurrency(letterDonation.amount, sym)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block">Tax-Deductible Amount</span>
-                  <span className="font-bold text-emerald-800">
-                    {formatCurrency(letterDonation.tax_deductible_amount, sym)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
+          <ThankYouLetterSheet
+            donation={letterDonation}
+            org={org}
+            letterDate={todayIso()}
+          />
         </div>
       )}
 

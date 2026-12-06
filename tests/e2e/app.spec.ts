@@ -474,3 +474,53 @@ test('View menu zoom controls adjust zoomFactor, sync menu checkmarks, and persi
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Thank-you letter logo placeholder renders HLHFH-logo.png and saves adjustable position', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'donorbuilder-e2e-logo-'));
+  const dbPath = path.join(tmpDir, 'e2e-logo.sqlite');
+
+  const cleanEnv = { ...process.env };
+  delete cleanEnv.ELECTRON_RUN_AS_NODE;
+
+  const app = await electron.launch({
+    args: ['--no-sandbox', `--user-data-dir=${path.join(tmpDir, 'userdata')}`, '.'],
+    cwd: path.resolve(__dirname, '../..'),
+    env: {
+      ...cleanEnv,
+      HABITATTRACK_DB_PATH: dbPath,
+      HABITATTRACK_NO_SANDBOX: '1',
+    },
+  });
+
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 1380, height: 880 });
+
+    // Load sample organization from Welcome screen so pending thank-you letters exist
+    await page.getByRole('button', { name: /Load Sample Demo Organization/i }).click();
+    await page.getByRole('button', { name: /Thank-You Letters/i }).click();
+
+    const logoImg = page.locator('img[src="./HLHFH-logo.png"]').first();
+    await expect(logoImg).toBeVisible();
+    expect(await logoImg.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+    const logoContainer = page.getByTestId('thank-you-logo-container').first();
+    await expect(logoContainer).toHaveClass(/justify-start/);
+
+    await page.getByRole('button', { name: 'Center', exact: true }).click();
+    await expect(logoContainer).toHaveClass(/justify-center/);
+
+    await page.getByRole('button', { name: 'Right', exact: true }).click();
+    await expect(logoContainer).toHaveClass(/justify-end/);
+
+    await page.getByRole('button', { name: /Save Logo Layout/i }).click();
+    await expect(page.getByText(/Thank-you letter logo settings saved/i)).toBeVisible();
+
+    const savedOrg = await page.evaluate(() => window.donorApi.getOrgSettings());
+    expect(savedOrg.thank_you_logo_position).toBe('top-right');
+    expect(savedOrg.thank_you_logo_url).toBe('./HLHFH-logo.png');
+  } finally {
+    await app.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

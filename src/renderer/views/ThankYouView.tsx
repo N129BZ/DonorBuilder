@@ -6,13 +6,21 @@ import {
   CheckSquare,
   Square,
   Sparkles,
+  Image as ImageIcon,
+  RotateCcw,
+  Save,
 } from 'lucide-react';
-import type { Donation, OrgSettings, ThankYouMethod } from '../../shared/types';
+import type {
+  Donation,
+  OrgSettings,
+  ThankYouLogoPosition,
+  ThankYouMethod,
+} from '../../shared/types';
 import {
   formatCurrency,
   formatDateDisplay,
-  renderThankYouLetterBody,
 } from '../../shared/formatters';
+import { ThankYouLetterSheet } from '../components/ThankYouLetterSheet';
 import { inputCls, labelCls, ThankYouBadge } from '../components/ui';
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -20,6 +28,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 export const ThankYouView: React.FC<{
   donations: Donation[];
   org: OrgSettings;
+  onUpdateOrg?: (updated: Partial<OrgSettings>) => Promise<void>;
   onMarkSent: (
     ids: number[],
     sentDate: string,
@@ -28,12 +37,59 @@ export const ThankYouView: React.FC<{
   ) => Promise<void>;
   onExportPdf: (filename: string) => Promise<void>;
   onPrint: () => Promise<void>;
-}> = ({ donations, org, onMarkSent, onExportPdf, onPrint }) => {
+}> = ({ donations, org, onUpdateOrg, onMarkSent, onExportPdf, onPrint }) => {
   const [filterMode, setFilterMode] = useState<'Pending' | 'Sent' | 'All'>('Pending');
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [sentDate, setSentDate] = useState(todayIso());
   const [method, setMethod] = useState<ThankYouMethod>('Mail / Printed Letter');
   const [sentBy, setSentBy] = useState(org.signatory_name || '');
+  const [logoEnabled, setLogoEnabled] = useState(org.thank_you_logo_enabled !== false);
+  const [logoPosition, setLogoPosition] = useState<ThankYouLogoPosition>(
+    org.thank_you_logo_position || 'top-left'
+  );
+  const [logoHeight, setLogoHeight] = useState<number>(org.thank_you_logo_height || 56);
+  const [logoOffsetX, setLogoOffsetX] = useState<number>(org.thank_you_logo_offset_x || 0);
+  const [logoOffsetY, setLogoOffsetY] = useState<number>(org.thank_you_logo_offset_y || 0);
+  const [savingLogo, setSavingLogo] = useState(false);
+
+  React.useEffect(() => {
+    setLogoEnabled(org.thank_you_logo_enabled !== false);
+    setLogoPosition(org.thank_you_logo_position || 'top-left');
+    setLogoHeight(org.thank_you_logo_height || 56);
+    setLogoOffsetX(org.thank_you_logo_offset_x || 0);
+    setLogoOffsetY(org.thank_you_logo_offset_y || 0);
+  }, [
+    org.thank_you_logo_enabled,
+    org.thank_you_logo_position,
+    org.thank_you_logo_height,
+    org.thank_you_logo_offset_x,
+    org.thank_you_logo_offset_y,
+  ]);
+
+  const previewOrg: OrgSettings = {
+    ...org,
+    thank_you_logo_enabled: logoEnabled,
+    thank_you_logo_position: logoPosition,
+    thank_you_logo_height: logoHeight,
+    thank_you_logo_offset_x: logoOffsetX,
+    thank_you_logo_offset_y: logoOffsetY,
+  };
+
+  const handleSaveLogoLayout = async () => {
+    if (!onUpdateOrg || savingLogo) return;
+    setSavingLogo(true);
+    try {
+      await onUpdateOrg({
+        thank_you_logo_enabled: logoEnabled,
+        thank_you_logo_position: logoPosition,
+        thank_you_logo_height: logoHeight,
+        thank_you_logo_offset_x: logoOffsetX,
+        thank_you_logo_offset_y: logoOffsetY,
+      });
+    } finally {
+      setSavingLogo(false);
+    }
+  };
 
   const visibleDonations = donations.filter((d) =>
     filterMode === 'All' ? true : d.thank_you_status === filterMode
@@ -268,6 +324,124 @@ export const ThankYouView: React.FC<{
       {/* Live Printable Batch Letters Preview */}
       {selectedDonations.length > 0 && (
         <div className="space-y-6">
+          {/* Adjustable Logo Positioning Controls */}
+          <div className="no-print bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <ImageIcon className="w-4 h-4 text-emerald-600" />
+                Letterhead Logo Position &amp; Size
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer mr-2">
+                  <input
+                    type="checkbox"
+                    checked={logoEnabled}
+                    onChange={(e) => setLogoEnabled(e.target.checked)}
+                    className="rounded border-slate-300 text-emerald-600"
+                  />
+                  Show Logo
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLogoPosition('top-left');
+                    setLogoHeight(56);
+                    setLogoOffsetX(0);
+                    setLogoOffsetY(0);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset
+                </button>
+                {onUpdateOrg && (
+                  <button
+                    type="button"
+                    disabled={savingLogo}
+                    onClick={handleSaveLogoLayout}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    {savingLogo ? 'Saving...' : 'Save Logo Layout'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {logoEnabled && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+                <div>
+                  <label className={labelCls}>Alignment</label>
+                  <div className="inline-flex rounded-lg bg-slate-100 p-1 w-full">
+                    {(
+                      [
+                        { id: 'top-left', label: 'Left' },
+                        { id: 'top-center', label: 'Center' },
+                        { id: 'top-right', label: 'Right' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setLogoPosition(opt.id)}
+                        className={`flex-1 px-2.5 py-1 rounded-md text-xs font-semibold transition ${
+                          logoPosition === opt.id
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className={labelCls}>Logo Height ({logoHeight}px)</label>
+                  <input
+                    type="range"
+                    min={28}
+                    max={120}
+                    step={2}
+                    value={logoHeight}
+                    onChange={(e) => setLogoHeight(Number(e.target.value))}
+                    className="w-full accent-emerald-600 mt-2"
+                  />
+                </div>
+
+                <div>
+                  <label className={labelCls}>
+                    Horizontal Offset ({logoOffsetX > 0 ? `+${logoOffsetX}` : logoOffsetX}px)
+                  </label>
+                  <input
+                    type="range"
+                    min={-120}
+                    max={120}
+                    step={2}
+                    value={logoOffsetX}
+                    onChange={(e) => setLogoOffsetX(Number(e.target.value))}
+                    className="w-full accent-emerald-600 mt-2"
+                  />
+                </div>
+
+                <div>
+                  <label className={labelCls}>
+                    Vertical Offset ({logoOffsetY > 0 ? `+${logoOffsetY}` : logoOffsetY}px)
+                  </label>
+                  <input
+                    type="range"
+                    min={-40}
+                    max={40}
+                    step={2}
+                    value={logoOffsetY}
+                    onChange={(e) => setLogoOffsetY(Number(e.target.value))}
+                    className="w-full accent-emerald-600 mt-2"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="no-print flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
             <Sparkles className="w-4 h-4 text-emerald-600" />
             Print-Ready Letter Preview ({selectedDonations.length} Page
@@ -281,69 +455,11 @@ export const ThankYouView: React.FC<{
                 idx < selectedDonations.length - 1 ? 'print-page-break' : ''
               }`}
             >
-              <div className="border-b-2 border-emerald-700 pb-4 flex justify-between items-start mb-6">
-                <div>
-                  <h2 className="text-xl font-bold text-emerald-900">{org.org_name}</h2>
-                  {org.tagline && <p className="text-xs text-slate-600">{org.tagline}</p>}
-                </div>
-                <div className="text-right text-xs text-slate-600">
-                  <div>{org.address_line1}</div>
-                  <div>
-                    {[org.city, org.state, org.postal_code].filter(Boolean).join(', ')}
-                  </div>
-                  {org.phone && <div>{org.phone}</div>}
-                  {org.ein && <div className="font-semibold">EIN: {org.ein}</div>}
-                </div>
-              </div>
-
-              <div className="flex justify-between text-sm mb-6">
-                <div className="space-y-0.5">
-                  <div className="font-semibold">{dn.donor_envelope_name}</div>
-                  {dn.donor_address_line1 && <div>{dn.donor_address_line1}</div>}
-                  {dn.donor_address_line2 && <div>{dn.donor_address_line2}</div>}
-                  {(dn.donor_city || dn.donor_state) && (
-                    <div>
-                      {[dn.donor_city, dn.donor_state, dn.donor_postal_code]
-                        .filter(Boolean)
-                        .join(', ')}
-                    </div>
-                  )}
-                </div>
-                <div className="text-right text-xs text-slate-600">
-                  <div>Date: {formatDateDisplay(sentDate)}</div>
-                  <div className="font-mono mt-0.5">Receipt #: {dn.receipt_number}</div>
-                </div>
-              </div>
-
-              <div className="whitespace-pre-line text-sm leading-relaxed text-slate-900 mb-6">
-                {renderThankYouLetterBody(dn, org)}
-              </div>
-
-              <div className="pt-4 border-t border-dashed border-slate-300 bg-slate-50 rounded-lg p-4 text-xs">
-                <div className="font-bold uppercase text-slate-700 mb-2">
-                  Official Tax Contribution Receipt
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div>
-                    <span className="text-slate-500 block">Receipt #</span>
-                    <span className="font-mono font-semibold">{dn.receipt_number}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">Date Received</span>
-                    <span className="font-semibold">{formatDateDisplay(dn.donation_date)}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">Gift Amount</span>
-                    <span className="font-semibold">{formatCurrency(dn.amount, sym)}</span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">Tax-Deductible</span>
-                    <span className="font-bold text-emerald-800">
-                      {formatCurrency(dn.tax_deductible_amount, sym)}
-                    </span>
-                  </div>
-                </div>
-              </div>
+              <ThankYouLetterSheet
+                donation={dn}
+                org={previewOrg}
+                letterDate={sentDate}
+              />
             </div>
           ))}
         </div>
