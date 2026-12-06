@@ -73,7 +73,7 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     await expect(
       page.getByRole('button', { name: 'Select Donors CSV...' })
     ).toBeVisible();
-    const welcomeIcon = page.locator('img[src="./donorbuilder-icon.svg"]');
+    const welcomeIcon = page.locator('img[src="./images/donorbuilder-icon.svg"]');
     await expect(welcomeIcon).toBeVisible();
     expect(await welcomeIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
@@ -94,7 +94,7 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     await expect(
       page.getByText(/Empty Database Ready — Import Your Existing Records/i)
     ).toBeVisible();
-    const sidebarIcon = page.locator('aside img[src="./donorbuilder-icon.svg"]');
+    const sidebarIcon = page.locator('aside img[src="./images/donorbuilder-icon.svg"]');
     await expect(sidebarIcon).toBeVisible();
     expect(await sidebarIcon.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
@@ -500,7 +500,7 @@ test('Thank-you letter logo placeholder renders HLHFH-logo.png and saves adjusta
     await page.getByRole('button', { name: /Load Sample Demo Organization/i }).click();
     await page.getByRole('button', { name: /Thank-You Letters/i }).click();
 
-    const logoImg = page.locator('img[src="./HLHFH-logo.png"]').first();
+    const logoImg = page.locator('img[src="./images/HLHFH-logo.png"]').first();
     await expect(logoImg).toBeVisible();
     expect(await logoImg.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
@@ -513,12 +513,23 @@ test('Thank-you letter logo placeholder renders HLHFH-logo.png and saves adjusta
     await page.getByRole('button', { name: 'Right', exact: true }).click();
     await expect(logoContainer).toHaveClass(/justify-end/);
 
+    await page.getByLabel(/Insert Script Signature Line Above Signer Line/i).check();
+    const sigEl = page.getByTestId('thank-you-script-signature').first();
+    await expect(sigEl).toBeVisible();
+    await page.getByRole('combobox').nth(1).selectOption('Dancing Script');
+    await expect(sigEl).toHaveCSS('font-family', /Dancing Script/);
+    await page.getByRole('button', { name: 'Dark Blue' }).click();
+    await expect(sigEl).toHaveCSS('color', 'rgb(30, 58, 138)');
+
     await page.getByRole('button', { name: /Save Logo Layout/i }).click();
     await expect(page.getByText(/Thank-you letter logo settings saved/i)).toBeVisible();
 
     const savedOrg = await page.evaluate(() => window.donorApi.getOrgSettings());
     expect(savedOrg.thank_you_logo_position).toBe('top-right');
-    expect(savedOrg.thank_you_logo_url).toBe('./HLHFH-logo.png');
+    expect(savedOrg.thank_you_logo_url).toBe('./images/HLHFH-logo.png');
+    expect(savedOrg.thank_you_signature_enabled).toBe(true);
+    expect(savedOrg.thank_you_signature_font).toBe('Dancing Script');
+    expect(savedOrg.thank_you_signature_color).toBe('#1e3a8a');
   } finally {
     await app.close();
     fs.rmSync(tmpDir, { recursive: true, force: true });

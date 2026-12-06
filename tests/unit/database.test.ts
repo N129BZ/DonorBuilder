@@ -596,11 +596,15 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
   it('persists thank-you letter logo image and adjustable position settings', () => {
     const initial = db.getOrgSettings();
     expect(initial.thank_you_logo_enabled).toBe(true);
-    expect(initial.thank_you_logo_url).toBe('./HLHFH-logo.png');
+    expect(initial.thank_you_logo_url).toBe('./images/HLHFH-logo.png');
     expect(initial.thank_you_logo_position).toBe('top-left');
     expect(initial.thank_you_logo_height).toBe(56);
     expect(initial.thank_you_logo_offset_x).toBe(0);
     expect(initial.thank_you_logo_offset_y).toBe(0);
+    expect(initial.thank_you_signature_enabled).toBe(false);
+    expect(initial.thank_you_signature_font).toBe('Great Vibes');
+    expect(initial.thank_you_signature_size).toBe(32);
+    expect(initial.thank_you_signature_color).toBe('#1e3a8a');
 
     const updated = db.updateOrgSettings({
       thank_you_logo_enabled: false,
@@ -608,12 +612,22 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
       thank_you_logo_height: 84,
       thank_you_logo_offset_x: -24,
       thank_you_logo_offset_y: 12,
+      thank_you_signature_enabled: true,
+      thank_you_signature_font: 'Alex Brush',
+      thank_you_signature_text: 'Jane Doe',
+      thank_you_signature_size: 40,
+      thank_you_signature_color: '#14532d',
     });
     expect(updated.thank_you_logo_enabled).toBe(false);
     expect(updated.thank_you_logo_position).toBe('top-right');
     expect(updated.thank_you_logo_height).toBe(84);
     expect(updated.thank_you_logo_offset_x).toBe(-24);
     expect(updated.thank_you_logo_offset_y).toBe(12);
+    expect(updated.thank_you_signature_enabled).toBe(true);
+    expect(updated.thank_you_signature_font).toBe('Alex Brush');
+    expect(updated.thank_you_signature_text).toBe('Jane Doe');
+    expect(updated.thank_you_signature_size).toBe(40);
+    expect(updated.thank_you_signature_color).toBe('#14532d');
 
     const reloaded = db.getOrgSettings();
     expect(reloaded.thank_you_logo_enabled).toBe(false);
@@ -621,5 +635,10 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
     expect(reloaded.thank_you_logo_height).toBe(84);
     expect(reloaded.thank_you_logo_offset_x).toBe(-24);
     expect(reloaded.thank_you_logo_offset_y).toBe(12);
+    expect(reloaded.thank_you_signature_enabled).toBe(true);
+    expect(reloaded.thank_you_signature_font).toBe('Alex Brush');
+    expect(reloaded.thank_you_signature_text).toBe('Jane Doe');
+    expect(reloaded.thank_you_signature_size).toBe(40);
+    expect(reloaded.thank_you_signature_color).toBe('#14532d');
   });
 });

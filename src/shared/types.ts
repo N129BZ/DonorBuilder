@@ -76,6 +76,13 @@ export type GrantStatus =
   | 'Withdrawn';
 
 export type ThankYouLogoPosition = 'top-left' | 'top-center' | 'top-right';
+export type ThankYouSignatureFont =
+  | 'Alex Brush'
+  | 'Auto Signature'
+  | 'Dancing Script'
+  | 'Great Vibes'
+  | 'Marck Script'
+  | 'Satisfy';
 
 export interface OrgSettings {
   org_name: string;
@@ -100,6 +107,11 @@ export interface OrgSettings {
   thank_you_logo_height: number;
   thank_you_logo_offset_x: number;
   thank_you_logo_offset_y: number;
+  thank_you_signature_enabled: boolean;
+  thank_you_signature_font: ThankYouSignatureFont;
+  thank_you_signature_text: string;
+  thank_you_signature_size: number;
+  thank_you_signature_color: string;
   fiscal_year_start_month: number;
   currency_symbol: string;
   org_initialized?: boolean;

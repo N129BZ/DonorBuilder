@@ -265,11 +265,13 @@ export const SettingsView: React.FC<{
                       className={inputCls}
                       value={form.thank_you_logo_url}
                       onChange={(e) => setForm({ ...form, thank_you_logo_url: e.target.value })}
-                      placeholder="./HLHFH-logo.png"
+                      placeholder="./images/HLHFH-logo.png"
                     />
                     <button
                       type="button"
-                      onClick={() => setForm({ ...form, thank_you_logo_url: './HLHFH-logo.png' })}
+                      onClick={() =>
+                        setForm({ ...form, thank_you_logo_url: './images/HLHFH-logo.png' })
+                      }
                       className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 shrink-0"
                     >
                       Use Default
@@ -344,6 +346,108 @@ export const SettingsView: React.FC<{
                     className="w-full accent-emerald-600 mt-1"
                   />
                 </div>
+              </div>
+
+              <div className="border-t border-slate-200 pt-3 space-y-3">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.thank_you_signature_enabled)}
+                    onChange={(e) =>
+                      setForm({ ...form, thank_you_signature_enabled: e.target.checked })
+                    }
+                    className="rounded border-slate-300 text-emerald-600"
+                  />
+                  Insert Script Signature Line Above Signer Line
+                </label>
+
+                {form.thank_you_signature_enabled && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <div>
+                      <label className={labelCls}>Script Font</label>
+                      <select
+                        className={inputCls}
+                        value={form.thank_you_signature_font || 'Great Vibes'}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            thank_you_signature_font: e.target
+                              .value as OrgSettings['thank_you_signature_font'],
+                          })
+                        }
+                      >
+                        <option value="Great Vibes">Great Vibes</option>
+                        <option value="Alex Brush">Alex Brush</option>
+                        <option value="Auto Signature">Auto Signature</option>
+                        <option value="Dancing Script">Dancing Script</option>
+                        <option value="Marck Script">Marck Script</option>
+                        <option value="Satisfy">Satisfy</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelCls}>Signature Text (Optional)</label>
+                      <input
+                        className={inputCls}
+                        value={form.thank_you_signature_text || ''}
+                        onChange={(e) =>
+                          setForm({ ...form, thank_you_signature_text: e.target.value })
+                        }
+                        placeholder={form.signatory_name || 'Defaults to Signatory Name'}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>
+                        Signature Size ({form.thank_you_signature_size || 32}px)
+                      </label>
+                      <input
+                        type="range"
+                        min={20}
+                        max={56}
+                        step={2}
+                        value={form.thank_you_signature_size || 32}
+                        onChange={(e) =>
+                          setForm({ ...form, thank_you_signature_size: Number(e.target.value) })
+                        }
+                        className="w-full accent-emerald-600 mt-1"
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Signature Color</label>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        {[
+                          { hex: '#1e3a8a', label: 'Dark Blue' },
+                          { hex: '#0f172a', label: 'Ink Black' },
+                          { hex: '#14532d', label: 'Forest Green' },
+                          { hex: '#7f1d1d', label: 'Burgundy' },
+                        ].map((swatch) => (
+                          <button
+                            key={swatch.hex}
+                            type="button"
+                            title={swatch.label}
+                            onClick={() =>
+                              setForm({ ...form, thank_you_signature_color: swatch.hex })
+                            }
+                            style={{ backgroundColor: swatch.hex }}
+                            className={`w-6 h-6 rounded-full border-2 transition ${
+                              (form.thank_you_signature_color || '#1e3a8a').toLowerCase() ===
+                              swatch.hex
+                                ? 'border-emerald-500 scale-110'
+                                : 'border-white shadow-xs'
+                            }`}
+                          />
+                        ))}
+                        <input
+                          type="color"
+                          value={form.thank_you_signature_color || '#1e3a8a'}
+                          onChange={(e) =>
+                            setForm({ ...form, thank_you_signature_color: e.target.value })
+                          }
+                          className="w-7 h-7 p-0 border border-slate-300 rounded cursor-pointer bg-white"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

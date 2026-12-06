@@ -19,11 +19,100 @@ export const ThankYouLetterSheet: React.FC<{
 
   const sym = org.currency_symbol || '$';
   const showLogo = org.thank_you_logo_enabled !== false;
-  const logoUrl = (org.thank_you_logo_url ?? './HLHFH-logo.png').trim();
+  const logoUrl = (org.thank_you_logo_url ?? './images/HLHFH-logo.png').trim();
   const logoPos = org.thank_you_logo_position || 'top-left';
   const logoHeight = Math.min(140, Math.max(24, org.thank_you_logo_height || 56));
   const offsetX = org.thank_you_logo_offset_x || 0;
   const offsetY = org.thank_you_logo_offset_y || 0;
+
+  const showSignature = Boolean(org.thank_you_signature_enabled);
+  const signatureFont = org.thank_you_signature_font || 'Great Vibes';
+  const signatureSize = Math.min(56, Math.max(20, org.thank_you_signature_size || 32));
+  const signatureColor = org.thank_you_signature_color || '#1e3a8a';
+  const signatureText = (
+    org.thank_you_signature_text ||
+    org.signatory_name ||
+    'Executive Director'
+  ).trim();
+
+  const renderBodyWithSignature = () => {
+    if (!showSignature || !signatureText) {
+      return (
+        <div className="whitespace-pre-line text-sm leading-relaxed text-slate-900">
+          {renderThankYouLetterBody(donation, org)}
+        </div>
+      );
+    }
+
+    const sigBlock = (
+      <div
+        data-testid="thank-you-script-signature"
+        style={{
+          fontFamily: `'${signatureFont}', cursive`,
+          fontSize: `${signatureSize}px`,
+          color: signatureColor,
+          lineHeight: 1.15,
+        }}
+        className="pt-2 pb-0.5 select-none"
+      >
+        {signatureText}
+      </div>
+    );
+
+    const rawTemplate = org.thank_you_template || '';
+    const sigToken = '{{signature}}';
+    const signerToken = '{{signatory_name}}';
+
+    if (rawTemplate.includes(sigToken)) {
+      const idx = rawTemplate.indexOf(sigToken);
+      const before = renderThankYouLetterBody(donation, {
+        ...org,
+        thank_you_template: rawTemplate.slice(0, idx).replace(/\n+$/, ''),
+      });
+      const after = renderThankYouLetterBody(donation, {
+        ...org,
+        thank_you_template: rawTemplate.slice(idx + sigToken.length).replace(/^\n+/, ''),
+      });
+      return (
+        <div className="text-sm leading-relaxed text-slate-900">
+          {before && <div className="whitespace-pre-line">{before}</div>}
+          {sigBlock}
+          {after && <div className="whitespace-pre-line">{after}</div>}
+        </div>
+      );
+    }
+
+    if (rawTemplate.includes(signerToken) || !rawTemplate) {
+      const effectiveTemplate =
+        rawTemplate ||
+        `Dear {{salutation}},\n\nOn behalf of everyone at {{org_name}}, thank you sincerely for your generous contribution of {{amount}} received on {{donation_date}} in support of our {{fund_name}}.{{tribute_note}}\n\nYour partnership directly sustains our mission and makes a lasting, measurable impact in our community.\n\n{{tax_statement}}\n\nWith heartfelt gratitude,\n\n{{signatory_name}}\n{{signatory_title}}\n{{org_name}}`;
+      const idx = effectiveTemplate.indexOf(signerToken);
+      if (idx !== -1) {
+        const before = renderThankYouLetterBody(donation, {
+          ...org,
+          thank_you_template: effectiveTemplate.slice(0, idx).replace(/\n+$/, ''),
+        });
+        const after = renderThankYouLetterBody(donation, {
+          ...org,
+          thank_you_template: effectiveTemplate.slice(idx),
+        });
+        return (
+          <div className="text-sm leading-relaxed text-slate-900">
+            {before && <div className="whitespace-pre-line">{before}</div>}
+            {sigBlock}
+            {after && <div className="whitespace-pre-line">{after}</div>}
+          </div>
+        );
+      }
+    }
+
+    return (
+      <div className="text-sm leading-relaxed text-slate-900">
+        <div className="whitespace-pre-line">{renderThankYouLetterBody(donation, org)}</div>
+        {sigBlock}
+      </div>
+    );
+  };
 
   const justifyClass =
     logoPos === 'top-center'
@@ -98,9 +187,7 @@ export const ThankYouLetterSheet: React.FC<{
         </div>
       </div>
 
-      <div className="whitespace-pre-line text-sm leading-relaxed text-slate-900">
-        {renderThankYouLetterBody(donation, org)}
-      </div>
+      {renderBodyWithSignature()}
 
       <div className="pt-4 border-t border-dashed border-slate-300 bg-slate-50 rounded-lg p-4 text-xs">
         <div className="font-bold uppercase text-slate-700 mb-2">

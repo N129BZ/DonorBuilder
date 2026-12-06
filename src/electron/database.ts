@@ -72,11 +72,16 @@ With warm appreciation,
   tax_statement_boilerplate:
     'No goods or services were provided in exchange for this contribution. {{org_name}} is a registered 501(c)(3) tax-exempt non-profit organization (EIN: {{ein}}). Please retain this letter for your tax records.',
   thank_you_logo_enabled: true,
-  thank_you_logo_url: './HLHFH-logo.png',
+  thank_you_logo_url: './images/HLHFH-logo.png',
   thank_you_logo_position: 'top-left',
   thank_you_logo_height: 56,
   thank_you_logo_offset_x: 0,
   thank_you_logo_offset_y: 0,
+  thank_you_signature_enabled: false,
+  thank_you_signature_font: 'Great Vibes',
+  thank_you_signature_text: '',
+  thank_you_signature_size: 32,
+  thank_you_signature_color: '#1e3a8a',
   fiscal_year_start_month: 1,
   currency_symbol: '$',
   org_initialized: false,
@@ -387,7 +392,10 @@ export class DonorDatabase {
         map.thank_you_logo_enabled === undefined
           ? BLANK_ORG_SETTINGS.thank_you_logo_enabled
           : map.thank_you_logo_enabled !== '0',
-      thank_you_logo_url: map.thank_you_logo_url ?? BLANK_ORG_SETTINGS.thank_you_logo_url,
+      thank_you_logo_url:
+        map.thank_you_logo_url === './HLHFH-logo.png'
+          ? './images/HLHFH-logo.png'
+          : map.thank_you_logo_url ?? BLANK_ORG_SETTINGS.thank_you_logo_url,
       thank_you_logo_position:
         map.thank_you_logo_position === 'top-center' ||
         map.thank_you_logo_position === 'top-right' ||
@@ -403,6 +411,26 @@ export class DonorDatabase {
       thank_you_logo_offset_y: Number.isFinite(Number(map.thank_you_logo_offset_y))
         ? Number(map.thank_you_logo_offset_y)
         : BLANK_ORG_SETTINGS.thank_you_logo_offset_y,
+      thank_you_signature_enabled:
+        map.thank_you_signature_enabled === undefined
+          ? BLANK_ORG_SETTINGS.thank_you_signature_enabled
+          : map.thank_you_signature_enabled === '1',
+      thank_you_signature_font:
+        map.thank_you_signature_font === 'Alex Brush' ||
+        map.thank_you_signature_font === 'Auto Signature' ||
+        map.thank_you_signature_font === 'Dancing Script' ||
+        map.thank_you_signature_font === 'Great Vibes' ||
+        map.thank_you_signature_font === 'Marck Script' ||
+        map.thank_you_signature_font === 'Satisfy'
+          ? map.thank_you_signature_font
+          : BLANK_ORG_SETTINGS.thank_you_signature_font,
+      thank_you_signature_text:
+        map.thank_you_signature_text ?? BLANK_ORG_SETTINGS.thank_you_signature_text,
+      thank_you_signature_size: Number.isFinite(Number(map.thank_you_signature_size))
+        ? Number(map.thank_you_signature_size)
+        : BLANK_ORG_SETTINGS.thank_you_signature_size,
+      thank_you_signature_color:
+        map.thank_you_signature_color ?? BLANK_ORG_SETTINGS.thank_you_signature_color,
       fiscal_year_start_month: Number(
         map.fiscal_year_start_month ?? BLANK_ORG_SETTINGS.fiscal_year_start_month
       ),
@@ -419,7 +447,11 @@ export class DonorDatabase {
     try {
       for (const [k, v] of Object.entries(settings)) {
         if (v !== undefined) {
-          if (k === 'org_initialized' || k === 'thank_you_logo_enabled') {
+          if (
+            k === 'org_initialized' ||
+            k === 'thank_you_logo_enabled' ||
+            k === 'thank_you_signature_enabled'
+          ) {
             upsert.run(k, v ? '1' : '0');
           } else {
             upsert.run(k, String(v));

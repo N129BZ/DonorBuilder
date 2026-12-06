@@ -77,7 +77,7 @@ export const WelcomeOnboardingView: React.FC<{
           <div className="bg-slate-900 text-white rounded-2xl p-7 shadow-lg border border-slate-800 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <img
-                src="./donorbuilder-icon.svg"
+                src="./images/donorbuilder-icon.svg"
                 alt="DonorBuilder"
                 className="w-12 h-12 rounded-2xl shadow-md shrink-0"
               />

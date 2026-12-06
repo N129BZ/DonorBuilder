@@ -81,11 +81,16 @@ const fallbackOrg: OrgSettings = {
   thank_you_template: '',
   tax_statement_boilerplate: '',
   thank_you_logo_enabled: true,
-  thank_you_logo_url: './HLHFH-logo.png',
+  thank_you_logo_url: './images/HLHFH-logo.png',
   thank_you_logo_position: 'top-left',
   thank_you_logo_height: 56,
   thank_you_logo_offset_x: 0,
   thank_you_logo_offset_y: 0,
+  thank_you_signature_enabled: false,
+  thank_you_signature_font: 'Great Vibes',
+  thank_you_signature_text: '',
+  thank_you_signature_size: 32,
+  thank_you_signature_color: '#1e3a8a',
   fiscal_year_start_month: 1,
   currency_symbol: '$',
   org_initialized: false,
@@ -935,7 +940,7 @@ export const App: React.FC = () => {
       <aside className="no-print w-64 bg-slate-900 text-slate-200 flex flex-col shrink-0 select-none border-r border-slate-800">
         <div className="px-5 py-4 flex items-center gap-3 border-b border-slate-800">
           <img
-            src="./donorbuilder-icon.svg"
+            src="./images/donorbuilder-icon.svg"
             alt="DonorBuilder"
             className="w-9 h-9 rounded-xl shadow-sm shrink-0"
           />
@@ -1431,7 +1436,7 @@ export const App: React.FC = () => {
         <div className="space-y-4 text-xs text-slate-600 leading-relaxed">
           <div className="flex items-start gap-3">
             <img
-              src="./donorbuilder-icon.svg"
+              src="./images/donorbuilder-icon.svg"
               alt="DonorBuilder"
               className="w-10 h-10 rounded-xl shadow-xs shrink-0"
             />

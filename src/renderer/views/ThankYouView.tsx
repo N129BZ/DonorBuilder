@@ -15,6 +15,7 @@ import type {
   OrgSettings,
   ThankYouLogoPosition,
   ThankYouMethod,
+  ThankYouSignatureFont,
 } from '../../shared/types';
 import {
   formatCurrency,
@@ -50,6 +51,21 @@ export const ThankYouView: React.FC<{
   const [logoHeight, setLogoHeight] = useState<number>(org.thank_you_logo_height || 56);
   const [logoOffsetX, setLogoOffsetX] = useState<number>(org.thank_you_logo_offset_x || 0);
   const [logoOffsetY, setLogoOffsetY] = useState<number>(org.thank_you_logo_offset_y || 0);
+  const [signatureEnabled, setSignatureEnabled] = useState<boolean>(
+    Boolean(org.thank_you_signature_enabled)
+  );
+  const [signatureFont, setSignatureFont] = useState<ThankYouSignatureFont>(
+    org.thank_you_signature_font || 'Great Vibes'
+  );
+  const [signatureText, setSignatureText] = useState<string>(
+    org.thank_you_signature_text || ''
+  );
+  const [signatureSize, setSignatureSize] = useState<number>(
+    org.thank_you_signature_size || 32
+  );
+  const [signatureColor, setSignatureColor] = useState<string>(
+    org.thank_you_signature_color || '#1e3a8a'
+  );
   const [savingLogo, setSavingLogo] = useState(false);
 
   React.useEffect(() => {
@@ -58,12 +74,22 @@ export const ThankYouView: React.FC<{
     setLogoHeight(org.thank_you_logo_height || 56);
     setLogoOffsetX(org.thank_you_logo_offset_x || 0);
     setLogoOffsetY(org.thank_you_logo_offset_y || 0);
+    setSignatureEnabled(Boolean(org.thank_you_signature_enabled));
+    setSignatureFont(org.thank_you_signature_font || 'Great Vibes');
+    setSignatureText(org.thank_you_signature_text || '');
+    setSignatureSize(org.thank_you_signature_size || 32);
+    setSignatureColor(org.thank_you_signature_color || '#1e3a8a');
   }, [
     org.thank_you_logo_enabled,
     org.thank_you_logo_position,
     org.thank_you_logo_height,
     org.thank_you_logo_offset_x,
     org.thank_you_logo_offset_y,
+    org.thank_you_signature_enabled,
+    org.thank_you_signature_font,
+    org.thank_you_signature_text,
+    org.thank_you_signature_size,
+    org.thank_you_signature_color,
   ]);
 
   const previewOrg: OrgSettings = {
@@ -73,6 +99,11 @@ export const ThankYouView: React.FC<{
     thank_you_logo_height: logoHeight,
     thank_you_logo_offset_x: logoOffsetX,
     thank_you_logo_offset_y: logoOffsetY,
+    thank_you_signature_enabled: signatureEnabled,
+    thank_you_signature_font: signatureFont,
+    thank_you_signature_text: signatureText,
+    thank_you_signature_size: signatureSize,
+    thank_you_signature_color: signatureColor,
   };
 
   const handleSaveLogoLayout = async () => {
@@ -85,6 +116,11 @@ export const ThankYouView: React.FC<{
         thank_you_logo_height: logoHeight,
         thank_you_logo_offset_x: logoOffsetX,
         thank_you_logo_offset_y: logoOffsetY,
+        thank_you_signature_enabled: signatureEnabled,
+        thank_you_signature_font: signatureFont,
+        thank_you_signature_text: signatureText,
+        thank_you_signature_size: signatureSize,
+        thank_you_signature_color: signatureColor,
       });
     } finally {
       setSavingLogo(false);
@@ -329,7 +365,7 @@ export const ThankYouView: React.FC<{
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-800 uppercase tracking-wider">
                 <ImageIcon className="w-4 h-4 text-emerald-600" />
-                Letterhead Logo Position &amp; Size
+                Letterhead Logo &amp; Script Signature
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer mr-2">
@@ -440,6 +476,107 @@ export const ThankYouView: React.FC<{
                 </div>
               </div>
             )}
+
+            {/* Script Signature Line Controls */}
+            <div className="border-t border-slate-100 pt-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={signatureEnabled}
+                    onChange={(e) => setSignatureEnabled(e.target.checked)}
+                    className="rounded border-slate-300 text-emerald-600"
+                  />
+                  Insert Script Signature Line Above Signer Line
+                </label>
+                {signatureEnabled && (
+                  <span
+                    style={{
+                      fontFamily: `'${signatureFont}', cursive`,
+                      fontSize: '22px',
+                      color: signatureColor,
+                    }}
+                  >
+                    {(signatureText || org.signatory_name || 'Executive Director').trim()}
+                  </span>
+                )}
+              </div>
+
+              {signatureEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className={labelCls}>Script Font</label>
+                    <select
+                      className={`${inputCls} py-1.5 text-xs`}
+                      value={signatureFont}
+                      onChange={(e) =>
+                        setSignatureFont(e.target.value as ThankYouSignatureFont)
+                      }
+                    >
+                      <option value="Great Vibes">Great Vibes</option>
+                      <option value="Alex Brush">Alex Brush</option>
+                      <option value="Auto Signature">Auto Signature</option>
+                      <option value="Dancing Script">Dancing Script</option>
+                      <option value="Marck Script">Marck Script</option>
+                      <option value="Satisfy">Satisfy</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelCls}>Signature Text (Optional Override)</label>
+                    <input
+                      className={`${inputCls} py-1.5 text-xs`}
+                      value={signatureText}
+                      onChange={(e) => setSignatureText(e.target.value)}
+                      placeholder={org.signatory_name || 'Defaults to Signatory Name'}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Signature Size ({signatureSize}px)</label>
+                    <input
+                      type="range"
+                      min={20}
+                      max={56}
+                      step={2}
+                      value={signatureSize}
+                      onChange={(e) => setSignatureSize(Number(e.target.value))}
+                      className="w-full accent-emerald-600 mt-2"
+                    />
+                  </div>
+                  <div>
+                    <label className={labelCls}>Signature Color</label>
+                    <div className="flex items-center gap-1.5 mt-1">
+                      {[
+                        { hex: '#1e3a8a', label: 'Dark Blue' },
+                        { hex: '#0f172a', label: 'Ink Black' },
+                        { hex: '#14532d', label: 'Forest Green' },
+                        { hex: '#7f1d1d', label: 'Burgundy' },
+                      ].map((swatch) => (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          title={swatch.label}
+                          aria-label={swatch.label}
+                          onClick={() => setSignatureColor(swatch.hex)}
+                          style={{ backgroundColor: swatch.hex }}
+                          className={`w-6 h-6 rounded-full border-2 transition ${
+                            signatureColor.toLowerCase() === swatch.hex
+                              ? 'border-emerald-500 scale-110'
+                              : 'border-white shadow-xs'
+                          }`}
+                        />
+                      ))}
+                      <input
+                        type="color"
+                        aria-label="Custom signature color"
+                        value={signatureColor}
+                        onChange={(e) => setSignatureColor(e.target.value)}
+                        className="w-7 h-7 p-0 border border-slate-300 rounded cursor-pointer bg-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="no-print flex items-center gap-2 text-xs font-semibold text-slate-500 uppercase tracking-wider">
