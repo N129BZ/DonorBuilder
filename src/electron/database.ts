@@ -82,6 +82,7 @@ With warm appreciation,
   thank_you_signature_text: '',
   thank_you_signature_size: 32,
   thank_you_signature_color: '#1e3a8a',
+  default_donation_fund_id: null,
   fiscal_year_start_month: 1,
   currency_symbol: '$',
   org_initialized: false,
@@ -431,6 +432,10 @@ export class DonorDatabase {
         : BLANK_ORG_SETTINGS.thank_you_signature_size,
       thank_you_signature_color:
         map.thank_you_signature_color ?? BLANK_ORG_SETTINGS.thank_you_signature_color,
+      default_donation_fund_id:
+        map.default_donation_fund_id && Number(map.default_donation_fund_id) > 0
+          ? Number(map.default_donation_fund_id)
+          : null,
       fiscal_year_start_month: Number(
         map.fiscal_year_start_month ?? BLANK_ORG_SETTINGS.fiscal_year_start_month
       ),
@@ -453,6 +458,8 @@ export class DonorDatabase {
             k === 'thank_you_signature_enabled'
           ) {
             upsert.run(k, v ? '1' : '0');
+          } else if (k === 'default_donation_fund_id') {
+            upsert.run(k, v ? String(v) : '');
           } else {
             upsert.run(k, String(v));
           }
@@ -565,6 +572,9 @@ export class DonorDatabase {
 
   public deleteFund(id: number): void {
     this.db.prepare('DELETE FROM funds WHERE id = ?').run(id);
+    this.db
+      .prepare("DELETE FROM org_settings WHERE key = 'default_donation_fund_id' AND value = ?")
+      .run(String(id));
   }
 
   // ==================== DONORS ====================

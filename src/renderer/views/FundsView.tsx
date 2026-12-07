@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, Pencil, Trash2, FolderKanban, Lock, Unlock } from 'lucide-react';
+import { Plus, Pencil, Trash2, FolderKanban, Lock, Unlock, Star } from 'lucide-react';
 import type { Fund, FundInput, OrgSettings } from '../../shared/types';
 import { formatCurrency } from '../../shared/formatters';
 import { ConfirmModal, inputCls, labelCls, Modal } from '../components/ui';
@@ -20,6 +20,7 @@ export const FundsView: React.FC<{
   onConsumeExternalModal?: () => void;
   onSaveFund: (input: FundInput, id?: number) => Promise<void>;
   onDeleteFund: (id: number) => Promise<void>;
+  onSetDefaultFund: (fundId: number | null) => Promise<void>;
 }> = ({
   funds,
   org,
@@ -27,6 +28,7 @@ export const FundsView: React.FC<{
   onConsumeExternalModal,
   onSaveFund,
   onDeleteFund,
+  onSetDefaultFund,
 }) => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingFund, setEditingFund] = useState<Fund | null>(null);
@@ -130,9 +132,24 @@ export const FundsView: React.FC<{
                           Archived
                         </span>
                       )}
+                      {org.default_donation_fund_id === f.id && (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                          <Star className="w-3 h-3 fill-indigo-600 text-indigo-600" /> Default for Donations
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-1">
+                    {f.is_active && org.default_donation_fund_id !== f.id && (
+                      <button
+                        type="button"
+                        onClick={() => onSetDefaultFund(f.id)}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg border border-slate-200"
+                        title="Set as default Fund when recording donations"
+                      >
+                        <Star className="w-3 h-3" /> Set Default
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => openEdit(f)}

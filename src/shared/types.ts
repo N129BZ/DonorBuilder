@@ -112,6 +112,7 @@ export interface OrgSettings {
   thank_you_signature_text: string;
   thank_you_signature_size: number;
   thank_you_signature_color: string;
+  default_donation_fund_id: number | null;
   fiscal_year_start_month: number;
   currency_symbol: string;
   org_initialized?: boolean;

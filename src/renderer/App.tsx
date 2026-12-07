@@ -91,6 +91,7 @@ const fallbackOrg: OrgSettings = {
   thank_you_signature_text: '',
   thank_you_signature_size: 32,
   thank_you_signature_color: '#1e3a8a',
+  default_donation_fund_id: null,
   fiscal_year_start_month: 1,
   currency_symbol: '$',
   org_initialized: false,
@@ -1269,6 +1270,16 @@ export const App: React.FC = () => {
               onConsumeExternalModal={() => setTriggerNewFundModal(false)}
               onSaveFund={handleSaveFund}
               onDeleteFund={handleDeleteFund}
+              onSetDefaultFund={async (fundId) => {
+                const next = await api.updateOrgSettings({
+                  default_donation_fund_id: fundId,
+                });
+                setOrg(next);
+                notify(
+                  'success',
+                  fundId ? 'Default donation fund updated' : 'Default donation fund cleared'
+                );
+              }}
             />
           )}
 

@@ -577,3 +577,43 @@ test('Records In-Kind donation without dollar value and renders item description
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Assigns a specific Fund as default for entering donations', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'donorbuilder-e2e-fund-'));
+  const dbPath = path.join(tmpDir, 'e2e-fund.sqlite');
+
+  const cleanEnv = { ...process.env };
+  delete cleanEnv.ELECTRON_RUN_AS_NODE;
+
+  const app = await electron.launch({
+    args: ['--no-sandbox', `--user-data-dir=${path.join(tmpDir, 'userdata')}`, '.'],
+    cwd: path.resolve(__dirname, '../..'),
+    env: {
+      ...cleanEnv,
+      HABITATTRACK_DB_PATH: dbPath,
+      HABITATTRACK_NO_SANDBOX: '1',
+    },
+  });
+
+  try {
+    const page = await app.firstWindow();
+    await page.setViewportSize({ width: 1380, height: 880 });
+
+    await page.getByRole('button', { name: /Load Sample Demo Organization/i }).click();
+    await page.getByRole('button', { name: /Funds & Campaigns/i }).click();
+
+    await page.getByRole('button', { name: /Set Default/i }).nth(1).click();
+    await expect(page.getByText(/Default donation fund updated/i)).toBeVisible();
+
+    const savedOrg = await page.evaluate(() => window.donorApi.getOrgSettings());
+    expect(savedOrg.default_donation_fund_id).toBeTruthy();
+
+    await page.getByRole('button', { name: /Donations Ledger/i }).click();
+    await page.getByRole('button', { name: /Record Donation/i }).click();
+    const fundSelect = page.locator('form select').nth(1);
+    await expect(fundSelect).toHaveValue(String(savedOrg.default_donation_fund_id));
+  } finally {
+    await app.close();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

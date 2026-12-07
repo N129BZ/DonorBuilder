@@ -51,7 +51,12 @@ export const DonationFormModal: React.FC<{
   onClose,
   onSave,
 }) => {
-  const defaultFundId = funds[0]?.id ?? null;
+  const configuredDefaultFundId =
+    org.default_donation_fund_id &&
+    funds.some((f) => f.id === org.default_donation_fund_id)
+      ? org.default_donation_fund_id
+      : null;
+  const defaultFundId = configuredDefaultFundId ?? funds[0]?.id ?? null;
 
   const makeDefault = (donorId?: number | null): DonationInput => ({
     donor_id: donorId || donors[0]?.id || 0,

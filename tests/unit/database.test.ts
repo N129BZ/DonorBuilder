@@ -697,4 +697,33 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
     expect(inKind.donation_type).toBe('In-Kind');
     expect(inKind.in_kind_description).toBe('12 pallets of roofing shingles');
   });
+
+  it('persists default_donation_fund_id and clears it when that fund is deleted', () => {
+    const f1 = db.createFund({
+      name: 'General Fund',
+      code: 'GEN',
+      description: '',
+      goal_amount: 0,
+      is_restricted: false,
+      is_active: true,
+    });
+    const f2 = db.createFund({
+      name: 'Building Fund',
+      code: 'BLD',
+      description: '',
+      goal_amount: 50000,
+      is_restricted: true,
+      is_active: true,
+    });
+
+    expect(db.getOrgSettings().default_donation_fund_id).toBeNull();
+
+    const updated = db.updateOrgSettings({ default_donation_fund_id: f2.id });
+    expect(updated.default_donation_fund_id).toBe(f2.id);
+    expect(db.getOrgSettings().default_donation_fund_id).toBe(f2.id);
+
+    db.deleteFund(f2.id);
+    expect(db.getOrgSettings().default_donation_fund_id).toBeNull();
+    expect(db.listFunds().map((f) => f.id)).toEqual([f1.id]);
+  });
 });
