@@ -726,4 +726,30 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
     expect(db.getOrgSettings().default_donation_fund_id).toBeNull();
     expect(db.listFunds().map((f) => f.id)).toEqual([f1.id]);
   });
+
+  it('overwrites existing data from a JSON archive when admin passphrase is verified', () => {
+    seedDemoData(db);
+    expect(db.listDonors().length).toBe(7);
+
+    const replacementArchive = JSON.stringify({
+      orgSettings: { org_name: 'Replaced Org' },
+      funds: [{ id: 1, name: 'New General Fund', code: 'NGF', description: '', goal_amount: 0, is_restricted: false, is_active: true }],
+      donors: [
+        { id: 1, donor_type: 'Individual', first_name: 'Alice', last_name: 'Replaced', status: 'Active' },
+      ],
+      donations: [],
+      grantors: [],
+      grants: [],
+      grantPayments: [],
+      communityContacts: [],
+    });
+
+    expect(() => db.overwriteFromJsonArchive(replacementArchive, 'wrong-pass')).toThrow();
+    expect(db.listDonors().length).toBe(7);
+
+    const summary = db.overwriteFromJsonArchive(replacementArchive, 'admin');
+    expect(summary.donorsImported).toBe(1);
+    expect(db.listDonors().map((d) => d.last_name)).toEqual(['Replaced']);
+    expect(db.getOrgSettings().org_name).toBe('Replaced Org');
+  });
 });

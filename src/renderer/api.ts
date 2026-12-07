@@ -76,6 +76,10 @@ export interface DonorApi {
     targetPath?: string
   ): Promise<{ canceled: boolean; filePath?: string }>;
   importJsonArchiveDialog(sourcePath?: string): Promise<ImportSummary>;
+  overwriteJsonArchiveDialog(
+    adminPassphrase: string,
+    sourcePath?: string
+  ): Promise<ImportSummary>;
   exportCurrentViewPdf(
     defaultFilename: string,
     options?: { landscape?: boolean; pageSize?: 'Letter' | 'A4'; noMargins?: boolean },

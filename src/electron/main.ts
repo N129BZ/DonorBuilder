@@ -436,6 +436,40 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle(
+    'file:overwrite-json-archive',
+    async (_evt, adminPassphrase: string, sourcePath?: string) => {
+      const db = getDb();
+      if (!db.verifyAdminPassphrase(adminPassphrase || '')) {
+        throw new Error('Administrator password verification failed.');
+      }
+      let src = sourcePath;
+      if (!src) {
+        const res = await dialog.showOpenDialog(mainWindow!, {
+          title: 'Import & Overwrite Organization JSON Archive',
+          properties: ['openFile'],
+          filters: [{ name: 'DonorBuilder JSON Archive', extensions: ['json'] }],
+        });
+        if (res.canceled || !res.filePaths[0]) {
+          return {
+            canceled: true,
+            donorsImported: 0,
+            donationsImported: 0,
+            grantorsImported: 0,
+            grantsImported: 0,
+            fundsImported: 0,
+            skipped: 0,
+          };
+        }
+        src = res.filePaths[0];
+      }
+      const content = fs.readFileSync(src, 'utf8');
+      const summary = db.overwriteFromJsonArchive(content, adminPassphrase);
+      mainWindow?.webContents.send('db:changed');
+      return { canceled: false, filePath: src, ...summary };
+    }
+  );
+
+  ipcMain.handle(
     'file:export-pdf',
     async (
       _evt,

@@ -30,6 +30,8 @@ const donorApi = {
     ipcRenderer.invoke('file:export-json-archive', targetPath),
   importJsonArchiveDialog: (sourcePath?: string) =>
     ipcRenderer.invoke('file:import-json-archive', sourcePath),
+  overwriteJsonArchiveDialog: (adminPassphrase: string, sourcePath?: string) =>
+    ipcRenderer.invoke('file:overwrite-json-archive', adminPassphrase, sourcePath),
   exportCurrentViewPdf: (
     defaultFilename: string,
     options?: { landscape?: boolean; pageSize?: 'Letter' | 'A4'; noMargins?: boolean },

@@ -450,6 +450,28 @@ export const AdminConsoleView: React.FC<{
               type="button"
               onClick={async () => {
                 try {
+                  const res = await api.overwriteJsonArchiveDialog(unlockedPassphrase);
+                  if (!res.canceled) {
+                    await onAfterRestoreOrSeed();
+                    onNotify(
+                      'success',
+                      `Overwrote database from JSON (${res.donorsImported} donor(s), ${res.donationsImported} donation(s), ${res.grantsImported} grant(s))`
+                    );
+                  }
+                } catch (err) {
+                  onNotify('error', (err as Error).message);
+                }
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700"
+            >
+              <FileJson className="w-4 h-4" />
+              Import &amp; Overwrite from JSON Archive (.json)...
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                try {
                   await api.seedDemoData(unlockedPassphrase);
                   await onAfterRestoreOrSeed();
                   onNotify('success', 'Sample demo organization records loaded');

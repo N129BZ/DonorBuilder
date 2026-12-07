@@ -3016,6 +3016,31 @@ export class DonorDatabase {
     return JSON.stringify(payload, null, 2);
   }
 
+  public overwriteFromJsonArchive(
+    jsonString: string,
+    adminPassphrase: string
+  ): ImportSummary {
+    if (!this.verifyAdminPassphrase(adminPassphrase)) {
+      throw new Error('Invalid Administrator passphrase. JSON overwrite aborted.');
+    }
+    const parsed = JSON.parse(jsonString) as Record<string, unknown>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      (!parsed.orgSettings &&
+        !Array.isArray(parsed.funds) &&
+        !Array.isArray(parsed.donors) &&
+        !Array.isArray(parsed.donations) &&
+        !Array.isArray(parsed.grantors) &&
+        !Array.isArray(parsed.grants) &&
+        !Array.isArray(parsed.communityContacts))
+    ) {
+      throw new Error('Invalid DonorBuilder JSON archive format.');
+    }
+    this.clearAllRecords();
+    return this.importJsonArchive(jsonString);
+  }
+
   public importJsonArchive(jsonString: string): ImportSummary {
     const parsed = JSON.parse(jsonString) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object') {
