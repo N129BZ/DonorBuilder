@@ -54,7 +54,7 @@
     },
     "appId": "org.donorbuilder.desktop",
     "productName": "DonorBuilder",
-    "copyright": "Copyright © 2026 DonorBuilder Non-Profit Systems",
+    "copyright": "Copyright © 2026 Brian A. Manlove",    
     "directories": {
       "output": "release",
       "buildResources": "build"
