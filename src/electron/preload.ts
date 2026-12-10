@@ -39,6 +39,20 @@ const donorApi = {
   ) => ipcRenderer.invoke('file:export-pdf', defaultFilename, options, targetPath),
   printCurrentView: (options?: { noMargins?: boolean; landscape?: boolean }) =>
     ipcRenderer.invoke('file:print', options),
+  importLogoImage: () => ipcRenderer.invoke('file:import-logo-image'),
+
+  // App Authentication & User Management
+  getCurrentUser: () => ipcRenderer.invoke('auth:current-user'),
+  login: (username: string, password: string) =>
+    ipcRenderer.invoke('auth:login', username, password),
+  logout: () => ipcRenderer.invoke('auth:logout'),
+  changeOwnPassword: (currentPassword: string, newPassword: string) =>
+    ipcRenderer.invoke('auth:change-own-password', currentPassword, newPassword),
+  listUsers: () => ipcRenderer.invoke('users:list'),
+  createUser: (input: Record<string, unknown>) => ipcRenderer.invoke('users:create', input),
+  updateUser: (username: string, updates: Record<string, unknown>) =>
+    ipcRenderer.invoke('users:update', username, updates),
+  deleteUser: (username: string) => ipcRenderer.invoke('users:delete', username),
 
   // Administrator Security & Strictly Admin-Only Zero-Out
   getAdminStatus: () => ipcRenderer.invoke('admin:status'),

@@ -596,7 +596,7 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
   it('persists thank-you letter logo image and adjustable position settings', () => {
     const initial = db.getOrgSettings();
     expect(initial.thank_you_logo_enabled).toBe(true);
-    expect(initial.thank_you_logo_url).toBe('./images/HLHFH-logo.png');
+    expect(initial.thank_you_logo_url).toBe('./images/donorbuilder-icon.svg');
     expect(initial.thank_you_logo_position).toBe('top-left');
     expect(initial.thank_you_logo_height).toBe(56);
     expect(initial.thank_you_logo_offset_x).toBe(0);
@@ -751,5 +751,58 @@ describe('DonorDatabase & Non-Profit Stewardship Logic', () => {
     expect(summary.donorsImported).toBe(1);
     expect(db.listDonors().map((d) => d.last_name)).toEqual(['Replaced']);
     expect(db.getOrgSettings().org_name).toBe('Replaced Org');
+  });
+
+  it('supports app user accounts, role-based admin rights, password changes, and last-admin protection in SQLite', () => {
+    const initialUsers = db.listUsers();
+    expect(initialUsers.map((u) => u.username)).toEqual(['admin']);
+    expect(initialUsers[0].role).toBe('admin');
+
+    const adminAuth = db.authenticateUser('admin', 'admin');
+    expect(adminAuth?.username).toBe('admin');
+    expect(db.authenticateUser('admin', 'wrong')).toBeNull();
+    expect(db.getAdminStatus().usingDefaultPassphrase).toBe(true);
+
+    // Create a standard user
+    const jane = db.createUser({
+      username: 'Jane.Doe',
+      display_name: 'Jane Doe',
+      password: 'jane-password',
+      role: 'user',
+    });
+    expect(jane.username).toBe('jane.doe');
+    expect(jane.role).toBe('user');
+    expect(db.authenticateUser('jane.doe', 'jane-password')?.role).toBe('user');
+    expect(db.verifyAdminPassphrase('jane-password', 'jane.doe')).toBe(false);
+
+    // Grant admin rights to Jane
+    const promoted = db.updateUser('jane.doe', { role: 'admin' });
+    expect(promoted.role).toBe('admin');
+    expect(db.verifyAdminPassphrase('jane-password', 'jane.doe')).toBe(true);
+
+    // Change Jane's own password
+    expect(() => db.changeOwnPassword('jane.doe', 'wrong-pw', 'new-jane-pw')).toThrow(
+      /Current password is incorrect/i
+    );
+    db.changeOwnPassword('jane.doe', 'jane-password', 'new-jane-pw');
+    expect(db.authenticateUser('jane.doe', 'new-jane-pw')?.username).toBe('jane.doe');
+
+    // Disable and re-enable Jane
+    db.updateUser('jane.doe', { active: false });
+    expect(db.authenticateUser('jane.doe', 'new-jane-pw')).toBeNull();
+    db.updateUser('jane.doe', { active: true });
+    expect(db.authenticateUser('jane.doe', 'new-jane-pw')?.username).toBe('jane.doe');
+
+    // Change master admin password and verify admin status updates
+    db.changeOwnPassword('admin', 'admin', 'master-secret');
+    expect(db.getAdminStatus().usingDefaultPassphrase).toBe(false);
+    expect(db.authenticateUser('admin', 'master-secret')?.username).toBe('admin');
+    expect(db.verifyAdminPassphrase('master-secret')).toBe(true);
+
+    // Delete Jane, then verify last-admin protection on 'admin'
+    db.deleteUser('jane.doe');
+    expect(() => db.updateUser('admin', { role: 'user' })).toThrow(/last active administrator/i);
+    expect(() => db.updateUser('admin', { active: false })).toThrow(/last active administrator/i);
+    expect(() => db.deleteUser('admin')).toThrow(/last active administrator/i);
   });
 });

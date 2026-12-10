@@ -20,7 +20,7 @@ export const ThankYouLetterSheet: React.FC<{
 
   const sym = org.currency_symbol || '$';
   const showLogo = org.thank_you_logo_enabled !== false;
-  const logoUrl = (org.thank_you_logo_url ?? './images/HLHFH-logo.png').trim();
+  const logoUrl = (org.thank_you_logo_url ?? './images/donorbuilder-icon.svg').trim();
   const logoPos = org.thank_you_logo_position || 'top-left';
   const logoHeight = Math.min(140, Math.max(24, org.thank_you_logo_height || 56));
   const offsetX = org.thank_you_logo_offset_x || 0;

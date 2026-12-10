@@ -5,10 +5,12 @@ import path from 'node:path';
 import type {
   AdminStatus,
   AnnualTaxStatement,
+  AppUser,
   CommunityCategory,
   CommunityContact,
   CommunityContactInput,
   CommunityStatus,
+  CreateUserInput,
   CsvImportTarget,
   DashboardSummary,
   Donation,
@@ -30,6 +32,7 @@ import type {
   OrgSettings,
   ReportsBundle,
   ThankYouMethod,
+  UserRole,
 } from '../shared/types';
 import {
   computeDonorDisplayName,
@@ -72,7 +75,7 @@ With warm appreciation,
   tax_statement_boilerplate:
     'No goods or services were provided in exchange for this contribution. {{org_name}} is a registered 501(c)(3) tax-exempt non-profit organization (EIN: {{ein}}). Please retain this letter for your tax records.',
   thank_you_logo_enabled: true,
-  thank_you_logo_url: './images/HLHFH-logo.png',
+  thank_you_logo_url: './images/donorbuilder-icon.svg',
   thank_you_logo_position: 'top-left',
   thank_you_logo_height: 56,
   thank_you_logo_offset_x: 0,
@@ -341,6 +344,8 @@ export class DonorDatabase {
         insertSetting.run(k, String(v));
       }
     }
+
+    this.ensureDefaultAdminUser();
   }
 
   // ==================== ORGANIZATION SETTINGS ====================
@@ -395,7 +400,7 @@ export class DonorDatabase {
           : map.thank_you_logo_enabled !== '0',
       thank_you_logo_url:
         map.thank_you_logo_url === './HLHFH-logo.png'
-          ? './images/HLHFH-logo.png'
+          ? './images/donorbuilder-icon.svg'
           : map.thank_you_logo_url ?? BLANK_ORG_SETTINGS.thank_you_logo_url,
       thank_you_logo_position:
         map.thank_you_logo_position === 'top-center' ||
@@ -2482,11 +2487,91 @@ export class DonorDatabase {
 
   public static readonly DEFAULT_ADMIN_PASSPHRASE = 'admin';
 
-  public isCustomAdminPassphraseSet(): boolean {
+  private getAdminSecurityValue(key: string): string | undefined {
     const row = this.db
-      .prepare("SELECT value FROM admin_security WHERE key = 'admin_passphrase_hash'")
-      .get() as { value?: string } | undefined;
-    return Boolean(row?.value && row.value.includes(':'));
+      .prepare('SELECT value FROM admin_security WHERE key = ?')
+      .get(key) as { value?: string } | undefined;
+    return row?.value;
+  }
+
+  private upsertAdminSecurity(key: string, value: string): void {
+    this.db
+      .prepare(
+        'INSERT INTO admin_security (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+      )
+      .run(key, value);
+  }
+
+  private deleteAdminSecurity(key: string): void {
+    this.db.prepare('DELETE FROM admin_security WHERE key = ?').run(key);
+  }
+
+  private hashSecret(secret: string, salt?: string): { salt: string; hash: string } {
+    const s = salt || crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(secret, s, 64).toString('hex');
+    return { salt: s, hash };
+  }
+
+  private verifySecret(candidate: string, expectedHash: string, salt: string): boolean {
+    if (!candidate || !expectedHash || !salt) return false;
+    const candidateBuf = crypto.scryptSync(candidate, salt, 64);
+    const expectedBuf = Buffer.from(expectedHash, 'hex');
+    if (candidateBuf.length !== expectedBuf.length) return false;
+    return crypto.timingSafeEqual(candidateBuf, expectedBuf);
+  }
+
+  private ensureDefaultAdminUser(): void {
+    if (this.getAllStoredUsers().length > 0) return;
+
+    // Seed initial "admin" user, inheriting existing admin_passphrase_hash if present
+    let salt = this.getAdminSecurityValue('admin_passphrase_salt')?.trim();
+    let hash = this.getAdminSecurityValue('admin_passphrase_hash')?.trim();
+    if (hash && hash.includes(':')) {
+      const parts = hash.split(':');
+      if (parts.length === 2 && parts[0] && parts[1]) {
+        if (!salt) salt = parts[0].trim();
+        hash = parts[1].trim();
+      }
+    }
+    if (!salt || !hash) {
+      const generated = this.hashSecret(DonorDatabase.DEFAULT_ADMIN_PASSPHRASE);
+      salt = generated.salt;
+      hash = generated.hash;
+    }
+    const now = new Date().toISOString();
+    this.saveStoredUser({
+      username: 'admin',
+      display_name: 'Administrator',
+      role: 'admin',
+      active: true,
+      salt,
+      hash,
+      created_at: now,
+      updated_at: now,
+    });
+  }
+
+  private syncAdminUserCredential(salt: string, hash: string): void {
+    const existing = this.getStoredUser('admin');
+    const now = new Date().toISOString();
+    this.saveStoredUser({
+      username: 'admin',
+      display_name: existing?.display_name || 'Administrator',
+      role: 'admin',
+      active: true,
+      salt,
+      hash,
+      created_at: existing?.created_at || now,
+      updated_at: now,
+    });
+  }
+
+  public isCustomAdminPassphraseSet(): boolean {
+    const usingDefault = this.getAdminSecurityValue('admin_using_default');
+    if (usingDefault === '1') return false;
+    if (usingDefault === '0') return true;
+    const hash = this.getAdminSecurityValue('admin_passphrase_hash');
+    return Boolean(hash && hash.includes(':'));
   }
 
   public isAdminPassphraseSet(): boolean {
@@ -2509,23 +2594,32 @@ export class DonorDatabase {
     if (clean.length < 4) {
       throw new Error('Administrator password must be at least 4 characters.');
     }
-    const hashed = hashPassphrase(clean);
-    this.db
-      .prepare(
-        "INSERT INTO admin_security (key, value) VALUES ('admin_passphrase_hash', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-      )
-      .run(hashed);
+    const { salt, hash } = this.hashSecret(clean);
+    this.upsertAdminSecurity('admin_passphrase_hash', `${salt}:${hash}`);
+    this.upsertAdminSecurity(
+      'admin_using_default',
+      clean === DonorDatabase.DEFAULT_ADMIN_PASSPHRASE ? '1' : '0'
+    );
+    this.syncAdminUserCredential(salt, hash);
   }
 
-  public verifyAdminPassphrase(passphrase: string): boolean {
+  public verifyAdminPassphrase(passphrase: string, actorUsername?: string): boolean {
     const candidate = (passphrase || '').trim();
-    const row = this.db
-      .prepare("SELECT value FROM admin_security WHERE key = 'admin_passphrase_hash'")
-      .get() as { value?: string } | undefined;
-    if (!row?.value) {
+    if (!candidate) return false;
+    if (actorUsername) {
+      const actor = this.authenticateUser(actorUsername, candidate);
+      if (actor && actor.role === 'admin') return true;
+    }
+    const storedHash = this.getAdminSecurityValue('admin_passphrase_hash')?.trim();
+    if (!storedHash) {
       return candidate === DonorDatabase.DEFAULT_ADMIN_PASSPHRASE;
     }
-    return verifyPassphraseHash(candidate, row.value);
+    if (storedHash.includes(':')) {
+      return verifyPassphraseHash(candidate, storedHash);
+    }
+    const salt = this.getAdminSecurityValue('admin_passphrase_salt')?.trim();
+    if (!salt) return false;
+    return this.verifySecret(candidate, storedHash, salt);
   }
 
   public changeAdminPassphrase(currentPassphrase: string, newPassphrase: string): void {
@@ -2536,12 +2630,13 @@ export class DonorDatabase {
     if (cleanNew.length < 4) {
       throw new Error('New Administrator password must be at least 4 characters.');
     }
-    const hashed = hashPassphrase(cleanNew);
-    this.db
-      .prepare(
-        "INSERT INTO admin_security (key, value) VALUES ('admin_passphrase_hash', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
-      )
-      .run(hashed);
+    const { salt, hash } = this.hashSecret(cleanNew);
+    this.upsertAdminSecurity('admin_passphrase_hash', `${salt}:${hash}`);
+    this.upsertAdminSecurity(
+      'admin_using_default',
+      cleanNew === DonorDatabase.DEFAULT_ADMIN_PASSPHRASE ? '1' : '0'
+    );
+    this.syncAdminUserCredential(salt, hash);
   }
 
   /**
@@ -2551,9 +2646,10 @@ export class DonorDatabase {
    */
   public zeroOutForNewOrganization(
     adminPassphrase: string,
-    resetAdminPassphrase = false
+    resetAdminPassphrase = false,
+    actorUsername?: string
   ): AdminStatus {
-    if (!this.verifyAdminPassphrase(adminPassphrase)) {
+    if (!this.verifyAdminPassphrase(adminPassphrase, actorUsername)) {
       throw new Error('Invalid Administrator passphrase. Zero-out aborted.');
     }
 
@@ -2573,7 +2669,11 @@ export class DonorDatabase {
         );
       `);
       if (resetAdminPassphrase) {
-        this.db.exec("DELETE FROM admin_security WHERE key = 'admin_passphrase_hash';");
+        this.db.exec(
+          "DELETE FROM admin_security WHERE key IN ('admin_passphrase_hash', 'admin_passphrase_salt', 'admin_using_default');"
+        );
+        const { salt, hash } = this.hashSecret(DonorDatabase.DEFAULT_ADMIN_PASSPHRASE);
+        this.syncAdminUserCredential(salt, hash);
       }
       this.db.exec('COMMIT');
     } catch (err) {
@@ -2587,16 +2687,250 @@ export class DonorDatabase {
     return this.getAdminStatus();
   }
 
+  // ==================== USER ACCOUNTS & ROLE-BASED ACCESS ====================
+
+  private normalizeUsername(username: string): string {
+    return (username || '').trim().toLowerCase();
+  }
+
+  private getStoredUser(username: string): {
+    username: string;
+    display_name: string;
+    role: UserRole;
+    active: boolean;
+    salt: string;
+    hash: string;
+    created_at: string;
+    updated_at: string;
+  } | null {
+    const norm = this.normalizeUsername(username);
+    if (!norm) return null;
+    const raw = this.getAdminSecurityValue(`user:${norm}`);
+    if (!raw) return null;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      return {
+        username: norm,
+        display_name: String(parsed.display_name || norm),
+        role: parsed.role === 'admin' ? 'admin' : 'user',
+        active: parsed.active !== false,
+        salt: String(parsed.salt || ''),
+        hash: String(parsed.hash || ''),
+        created_at: String(parsed.created_at || ''),
+        updated_at: String(parsed.updated_at || ''),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private getAllStoredUsers(): Array<{
+    username: string;
+    display_name: string;
+    role: UserRole;
+    active: boolean;
+    salt: string;
+    hash: string;
+    created_at: string;
+    updated_at: string;
+  }> {
+    const rows = this.db
+      .prepare("SELECT key FROM admin_security WHERE key LIKE 'user:%'")
+      .all() as Array<{ key: string }>;
+    const users: Array<{
+      username: string;
+      display_name: string;
+      role: UserRole;
+      active: boolean;
+      salt: string;
+      hash: string;
+      created_at: string;
+      updated_at: string;
+    }> = [];
+    for (const row of rows) {
+      const uname = row.key.slice('user:'.length);
+      const u = this.getStoredUser(uname);
+      if (u) users.push(u);
+    }
+    return users;
+  }
+
+  private saveStoredUser(record: {
+    username: string;
+    display_name: string;
+    role: UserRole;
+    active: boolean;
+    salt: string;
+    hash: string;
+    created_at: string;
+    updated_at: string;
+  }): void {
+    const norm = this.normalizeUsername(record.username);
+    this.upsertAdminSecurity(`user:${norm}`, JSON.stringify({ ...record, username: norm }));
+  }
+
+  private toPublicUser(record: {
+    username: string;
+    display_name: string;
+    role: UserRole;
+    active: boolean;
+    created_at: string;
+    updated_at: string;
+  }): AppUser {
+    return {
+      username: record.username,
+      display_name: record.display_name,
+      role: record.role,
+      active: record.active,
+      created_at: record.created_at,
+      updated_at: record.updated_at,
+    };
+  }
+
+  public listUsers(): AppUser[] {
+    return this.getAllStoredUsers()
+      .map((u) => this.toPublicUser(u))
+      .sort((a, b) => {
+        if (a.role !== b.role) return a.role === 'admin' ? -1 : 1;
+        return a.username.localeCompare(b.username);
+      });
+  }
+
+  public authenticateUser(username: string, password: string): AppUser | null {
+    const user = this.getStoredUser(username);
+    if (!user || !user.active) return null;
+    const candidate = (password || '').trim();
+    if (!this.verifySecret(candidate, user.hash, user.salt)) return null;
+    return this.toPublicUser(user);
+  }
+
+  public createUser(input: CreateUserInput): AppUser {
+    const username = this.normalizeUsername(input.username);
+    if (!/^[a-z0-9._-]{2,32}$/.test(username)) {
+      throw new Error('Username must be 2-32 characters (letters, numbers, ., _, -).');
+    }
+    if (this.getStoredUser(username)) {
+      throw new Error(`User "${username}" already exists.`);
+    }
+    const displayName = (input.display_name || '').trim() || username;
+    const cleanPass = (input.password || '').trim();
+    if (cleanPass.length < 4) {
+      throw new Error('Password must be at least 4 characters long.');
+    }
+    const role: UserRole = input.role === 'admin' ? 'admin' : 'user';
+    const { salt, hash } = this.hashSecret(cleanPass);
+    const now = new Date().toISOString();
+    const record = {
+      username,
+      display_name: displayName,
+      role,
+      active: true,
+      salt,
+      hash,
+      created_at: now,
+      updated_at: now,
+    };
+    this.saveStoredUser(record);
+    return this.toPublicUser(record);
+  }
+
+  public updateUser(
+    username: string,
+    updates: { display_name?: string; role?: UserRole; active?: boolean; password?: string }
+  ): AppUser {
+    const existing = this.getStoredUser(username);
+    if (!existing) {
+      throw new Error(`User "${username}" not found.`);
+    }
+    const nextRole: UserRole =
+      updates.role !== undefined ? (updates.role === 'admin' ? 'admin' : 'user') : existing.role;
+    const nextActive = updates.active !== undefined ? Boolean(updates.active) : existing.active;
+
+    if (existing.role === 'admin' && existing.active && (nextRole !== 'admin' || !nextActive)) {
+      const activeAdmins = this.getAllStoredUsers().filter((u) => u.role === 'admin' && u.active);
+      if (activeAdmins.length <= 1) {
+        throw new Error('Cannot remove or deactivate the last active administrator.');
+      }
+    }
+
+    let salt = existing.salt;
+    let hash = existing.hash;
+    if (updates.password !== undefined && updates.password.trim().length > 0) {
+      const cleanPass = updates.password.trim();
+      if (cleanPass.length < 4) {
+        throw new Error('Password must be at least 4 characters long.');
+      }
+      const next = this.hashSecret(cleanPass);
+      salt = next.salt;
+      hash = next.hash;
+      if (existing.username === 'admin') {
+        this.upsertAdminSecurity('admin_passphrase_hash', `${salt}:${hash}`);
+        this.upsertAdminSecurity(
+          'admin_using_default',
+          cleanPass === DonorDatabase.DEFAULT_ADMIN_PASSPHRASE ? '1' : '0'
+        );
+      }
+    }
+
+    const updated = {
+      ...existing,
+      display_name:
+        updates.display_name !== undefined
+          ? updates.display_name.trim() || existing.username
+          : existing.display_name,
+      role: nextRole,
+      active: nextActive,
+      salt,
+      hash,
+      updated_at: new Date().toISOString(),
+    };
+    this.saveStoredUser(updated);
+    return this.toPublicUser(updated);
+  }
+
+  public changeOwnPassword(
+    username: string,
+    currentPassword: string,
+    newPassword: string
+  ): void {
+    const existing = this.getStoredUser(username);
+    if (!existing || !existing.active) {
+      throw new Error('User not found or inactive.');
+    }
+    if (!this.verifySecret((currentPassword || '').trim(), existing.hash, existing.salt)) {
+      throw new Error('Current password is incorrect.');
+    }
+    this.updateUser(username, { password: newPassword });
+  }
+
+  public deleteUser(username: string): void {
+    const norm = this.normalizeUsername(username);
+    const existing = this.getStoredUser(norm);
+    if (!existing) return;
+    if (existing.role === 'admin' && existing.active) {
+      const activeAdmins = this.getAllStoredUsers().filter((u) => u.role === 'admin' && u.active);
+      if (activeAdmins.length <= 1) {
+        throw new Error('Cannot delete the last active administrator.');
+      }
+    }
+    this.deleteAdminSecurity(`user:${norm}`);
+  }
+
   /**
    * Strictly Admin-only partial zero-out: clears all donor and donation records
    * while leaving Community Directory, Grantors, Grants, Funds, and Org Settings intact.
    */
-  public zeroOutDonorData(adminPassphrase: string): {
+  public zeroOutDonorData(
+    adminPassphrase: string,
+    actorUsername?: string,
+    skipPassphraseCheck = false
+  ): {
     deletedDonors: number;
     deletedDonations: number;
     counts: ReturnType<DonorDatabase['getRecordCounts']>;
   } {
-    if (!this.verifyAdminPassphrase(adminPassphrase)) {
+    if (!skipPassphraseCheck && !this.verifyAdminPassphrase(adminPassphrase, actorUsername)) {
       throw new Error('Invalid Administrator passphrase. Zero-out aborted.');
     }
 
@@ -2628,11 +2962,15 @@ export class DonorDatabase {
    * Strictly Admin-only partial zero-out: clears all Community Directory contacts
    * while leaving Donors, Donations, Grantors, Grants, Funds, and Org Settings intact.
    */
-  public zeroOutCommunityData(adminPassphrase: string): {
+  public zeroOutCommunityData(
+    adminPassphrase: string,
+    actorUsername?: string,
+    skipPassphraseCheck = false
+  ): {
     deletedCommunityContacts: number;
     counts: ReturnType<DonorDatabase['getRecordCounts']>;
   } {
-    if (!this.verifyAdminPassphrase(adminPassphrase)) {
+    if (!skipPassphraseCheck && !this.verifyAdminPassphrase(adminPassphrase, actorUsername)) {
       throw new Error('Invalid Administrator passphrase. Zero-out aborted.');
     }
 
@@ -3018,9 +3356,11 @@ export class DonorDatabase {
 
   public overwriteFromJsonArchive(
     jsonString: string,
-    adminPassphrase: string
+    adminPassphrase: string,
+    actorUsername?: string,
+    skipPassphraseCheck = false
   ): ImportSummary {
-    if (!this.verifyAdminPassphrase(adminPassphrase)) {
+    if (!skipPassphraseCheck && !this.verifyAdminPassphrase(adminPassphrase, actorUsername)) {
       throw new Error('Invalid Administrator passphrase. JSON overwrite aborted.');
     }
     const parsed = JSON.parse(jsonString) as Record<string, unknown>;

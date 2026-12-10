@@ -5,11 +5,27 @@ import { DonorDatabase } from './database';
 import { seedDemoData } from './seed';
 import { buildApplicationMenu, type MenuZoomControls } from './menu';
 import { parseCsvWithHeaders } from '../shared/formatters';
-import type { CsvImportTarget } from '../shared/types';
+import type { AppUser, CreateUserInput, CsvImportTarget, UserRole } from '../shared/types';
 
 let mainWindow: BrowserWindow | null = null;
 let database: DonorDatabase | null = null;
+let currentUser: AppUser | null = null;
 let currentZoomFactor = 1.0;
+
+function requireAuth(): AppUser {
+  if (!currentUser) {
+    throw new Error('Authentication required. Please sign in.');
+  }
+  return currentUser;
+}
+
+function requireAdmin(): AppUser {
+  const user = requireAuth();
+  if (user.role !== 'admin') {
+    throw new Error('Administrator privileges required.');
+  }
+  return user;
+}
 
 const MIN_ZOOM_FACTOR = 0.75;
 const MAX_ZOOM_FACTOR = 2.5;
@@ -135,18 +151,80 @@ function registerIpcHandlers(): void {
     };
   });
 
+  // App Authentication & User Management
+  ipcMain.handle('auth:current-user', () => currentUser);
+  ipcMain.handle('auth:login', (_e, username: string, password: string) => {
+    const db = getDb();
+    const user = db.authenticateUser(username, password);
+    currentUser = user;
+    return user;
+  });
+  ipcMain.handle('auth:logout', () => {
+    currentUser = null;
+    return { ok: true };
+  });
+  ipcMain.handle(
+    'auth:change-own-password',
+    (_e, currentPassword: string, newPassword: string) => {
+      const user = requireAuth();
+      getDb().changeOwnPassword(user.username, currentPassword, newPassword);
+      return { ok: true };
+    }
+  );
+  ipcMain.handle('users:list', () => {
+    requireAdmin();
+    return getDb().listUsers();
+  });
+  ipcMain.handle('users:create', (_e, input: CreateUserInput) => {
+    requireAdmin();
+    return getDb().createUser(input);
+  });
+  ipcMain.handle(
+    'users:update',
+    (
+      _e,
+      username: string,
+      updates: { display_name?: string; role?: UserRole; active?: boolean; password?: string }
+    ) => {
+      const actor = requireAdmin();
+      if (username.trim().toLowerCase() === 'admin' && actor.username !== 'admin') {
+        throw new Error('Only the master admin account (@admin) can modify the Administrator account.');
+      }
+      const updated = getDb().updateUser(username, updates);
+      if (updated.username === actor.username) {
+        currentUser = updated;
+      }
+      return updated;
+    }
+  );
+  ipcMain.handle('users:delete', (_e, username: string) => {
+    const actor = requireAdmin();
+    const target = username.trim().toLowerCase();
+    if (target === actor.username) {
+      throw new Error('You cannot delete your own active account.');
+    }
+    if (target === 'admin') {
+      throw new Error('The master admin account (@admin) cannot be deleted.');
+    }
+    getDb().deleteUser(username);
+    return { ok: true };
+  });
+
   // Administrator Security & Strictly Admin-Only Zero-Out
   ipcMain.handle('admin:status', () => getDb().getAdminStatus());
   ipcMain.handle('admin:setup-passphrase', (_e, passphrase: string) => {
+    requireAdmin();
     getDb().setupAdminPassphrase(passphrase);
     return getDb().getAdminStatus();
   });
-  ipcMain.handle('admin:verify-passphrase', (_e, passphrase: string) =>
-    getDb().verifyAdminPassphrase(passphrase)
-  );
+  ipcMain.handle('admin:verify-passphrase', (_e, passphrase: string) => {
+    const actor = requireAdmin();
+    return getDb().verifyAdminPassphrase(passphrase, actor.username);
+  });
   ipcMain.handle(
     'admin:change-passphrase',
     (_e, currentPassphrase: string, newPassphrase: string) => {
+      requireAdmin();
       getDb().changeAdminPassphrase(currentPassphrase, newPassphrase);
       return { ok: true };
     }
@@ -154,6 +232,10 @@ function registerIpcHandlers(): void {
   ipcMain.handle(
     'admin:zero-out',
     (_e, adminPassphrase: string, resetAdminPassphrase?: boolean) => {
+      const actor = requireAdmin();
+      if (actor.username !== 'admin') {
+        throw new Error('Only the master admin account (@admin) can zero out the application.');
+      }
       const status = getDb().zeroOutForNewOrganization(
         adminPassphrase,
         Boolean(resetAdminPassphrase)
@@ -161,16 +243,26 @@ function registerIpcHandlers(): void {
       return { ok: true, status, counts: getDb().getRecordCounts() };
     }
   );
-  ipcMain.handle('admin:zero-out-donors', (_e, adminPassphrase: string) => {
-    const res = getDb().zeroOutDonorData(adminPassphrase);
+  ipcMain.handle('admin:zero-out-donors', (_e, adminPassphrase?: string) => {
+    const actor = requireAdmin();
+    const res = getDb().zeroOutDonorData(
+      adminPassphrase || '',
+      actor.username,
+      !adminPassphrase
+    );
     return { ok: true, ...res };
   });
-  ipcMain.handle('admin:zero-out-community', (_e, adminPassphrase: string) => {
-    const res = getDb().zeroOutCommunityData(adminPassphrase);
+  ipcMain.handle('admin:zero-out-community', (_e, adminPassphrase?: string) => {
+    const actor = requireAdmin();
+    const res = getDb().zeroOutCommunityData(
+      adminPassphrase || '',
+      actor.username,
+      !adminPassphrase
+    );
     return { ok: true, ...res };
   });
 
-  // Backup & Restore (overwriting a non-empty database requires Admin passphrase)
+  // Backup & Restore (overwriting a non-empty database requires Admin privileges)
   ipcMain.handle('db:backup', async (_evt, targetPath?: string) => {
     const db = getDb();
     let dest = targetPath;
@@ -193,15 +285,12 @@ function registerIpcHandlers(): void {
   ipcMain.handle(
     'db:restore',
     async (_evt, adminPassphrase?: string, sourcePath?: string) => {
+      const actor = requireAdmin();
       const db = getDb();
-      // If the active database already contains organization records and an Admin passphrase
-      // is configured, strictly verify Admin authorization before overwriting the database.
-      if (!db.isDatabaseEmpty() && db.isAdminPassphraseSet()) {
-        if (!adminPassphrase || !db.verifyAdminPassphrase(adminPassphrase)) {
-          throw new Error(
-            'Administrator passphrase is required to overwrite an existing database.'
-          );
-        }
+      if (adminPassphrase && !db.verifyAdminPassphrase(adminPassphrase, actor.username)) {
+        throw new Error(
+          'Administrator passphrase is required to overwrite an existing database.'
+        );
       }
 
       let src = sourcePath;
@@ -222,11 +311,10 @@ function registerIpcHandlers(): void {
   );
 
   ipcMain.handle('db:seed-demo', (_evt, adminPassphrase?: string) => {
+    const actor = requireAdmin();
     const db = getDb();
-    if (!db.isDatabaseEmpty() && db.isAdminPassphraseSet()) {
-      if (!adminPassphrase || !db.verifyAdminPassphrase(adminPassphrase)) {
-        throw new Error('Administrator passphrase required to inject demo records.');
-      }
+    if (adminPassphrase && !db.verifyAdminPassphrase(adminPassphrase, actor.username)) {
+      throw new Error('Administrator passphrase required to inject demo records.');
     }
     seedDemoData(db);
     return { ok: true, counts: db.getRecordCounts() };
@@ -437,9 +525,10 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'file:overwrite-json-archive',
-    async (_evt, adminPassphrase: string, sourcePath?: string) => {
+    async (_evt, adminPassphrase?: string, sourcePath?: string) => {
+      const actor = requireAdmin();
       const db = getDb();
-      if (!db.verifyAdminPassphrase(adminPassphrase || '')) {
+      if (adminPassphrase && !db.verifyAdminPassphrase(adminPassphrase, actor.username)) {
         throw new Error('Administrator password verification failed.');
       }
       let src = sourcePath;
@@ -463,11 +552,70 @@ function registerIpcHandlers(): void {
         src = res.filePaths[0];
       }
       const content = fs.readFileSync(src, 'utf8');
-      const summary = db.overwriteFromJsonArchive(content, adminPassphrase);
+      const summary = db.overwriteFromJsonArchive(
+        content,
+        adminPassphrase || '',
+        actor.username,
+        !adminPassphrase
+      );
       mainWindow?.webContents.send('db:changed');
       return { canceled: false, filePath: src, ...summary };
     }
   );
+
+  ipcMain.handle('file:import-logo-image', async () => {
+    requireAdmin();
+    const res = await dialog.showOpenDialog(mainWindow!, {
+      title: 'Import Letterhead Logo Image',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Image Files', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'] },
+      ],
+    });
+    if (res.canceled || !res.filePaths[0]) {
+      return { canceled: true };
+    }
+    const src = res.filePaths[0];
+    const ext = path.extname(src);
+    const base =
+      path
+        .basename(src, ext)
+        .replace(/[^a-zA-Z0-9._-]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'logo';
+    const fileName = `${base}${ext}`;
+
+    let copiedToAppImages = false;
+    const appRoot = app.getAppPath();
+    const publicDir = path.join(appRoot, 'public');
+    if (fs.existsSync(publicDir)) {
+      try {
+        const publicImagesDir = path.join(publicDir, 'images');
+        fs.mkdirSync(publicImagesDir, { recursive: true });
+        fs.copyFileSync(src, path.join(publicImagesDir, fileName));
+        copiedToAppImages = true;
+      } catch {
+        // Ignore if app path is read-only
+      }
+    }
+    try {
+      const distImagesDir = path.join(appRoot, 'dist', 'images');
+      fs.mkdirSync(distImagesDir, { recursive: true });
+      fs.copyFileSync(src, path.join(distImagesDir, fileName));
+      copiedToAppImages = true;
+    } catch {
+      // Ignore if app path is read-only (e.g. packaged asar)
+    }
+
+    if (copiedToAppImages) {
+      return { canceled: false, logoUrl: `./images/${fileName}` };
+    }
+
+    const userImagesDir = path.join(app.getPath('userData'), 'images');
+    fs.mkdirSync(userImagesDir, { recursive: true });
+    const fallbackDest = path.join(userImagesDir, fileName);
+    fs.copyFileSync(src, fallbackDest);
+    return { canceled: false, logoUrl: `file://${fallbackDest.replace(/\\/g, '/')}` };
+  });
 
   ipcMain.handle(
     'file:export-pdf',

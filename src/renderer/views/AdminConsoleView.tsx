@@ -1,8 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ShieldAlert,
-  Lock,
-  Unlock,
   KeyRound,
   HardDriveDownload,
   HardDriveUpload,
@@ -17,13 +15,17 @@ import {
   Trash2,
   FileSpreadsheet,
   Building2,
+  Users,
+  UserPlus,
+  ShieldCheck,
 } from 'lucide-react';
-import type { AdminStatus } from '../../shared/types';
+import type { AdminStatus, AppUser, UserRole } from '../../shared/types';
 import type { AppInfo } from '../api';
 import { api } from '../api';
 import { ConfirmModal, inputCls, labelCls } from '../components/ui';
 
 export const AdminConsoleView: React.FC<{
+  currentUser: AppUser;
   adminStatus: AdminStatus;
   appInfo: AppInfo | null;
   highlightZeroOut?: boolean;
@@ -40,6 +42,7 @@ export const AdminConsoleView: React.FC<{
   onRefreshAdminStatus: () => Promise<void>;
   onNotify: (type: 'success' | 'error' | 'info', msg: string) => void;
 }> = ({
+  currentUser,
   adminStatus,
   appInfo,
   highlightZeroOut,
@@ -56,12 +59,6 @@ export const AdminConsoleView: React.FC<{
   onRefreshAdminStatus,
   onNotify,
 }) => {
-    // Admin session is strictly ephemeral in component state (auto-locks when leaving view)
-    const [unlockedPassphrase, setUnlockedPassphrase] = useState<string | null>(null);
-    const [unlockInput, setUnlockInput] = useState('');
-    const [showUnlockPassword, setShowUnlockPassword] = useState(false);
-    const [authError, setAuthError] = useState('');
-
     // Zero-Out Confirmation State
     const [zeroOutConfirmText, setZeroOutConfirmText] = useState('');
     const [zeroOutPassConfirm, setZeroOutPassConfirm] = useState('');
@@ -69,9 +66,34 @@ export const AdminConsoleView: React.FC<{
     const [zeroOutBusy, setZeroOutBusy] = useState(false);
 
     // Change Password State
+    const [currentPassword, setCurrentPassword] = useState('');
     const [nextPassphrase, setNextPassphrase] = useState('');
     const [nextPassphraseConfirm, setNextPassphraseConfirm] = useState('');
     const [showNewPassword, setShowNewPassword] = useState(false);
+    const [passwordBusy, setPasswordBusy] = useState(false);
+
+    // User Management State
+    const [users, setUsers] = useState<AppUser[]>([]);
+    const [newUsername, setNewUsername] = useState('');
+    const [newDisplayName, setNewDisplayName] = useState('');
+    const [newUserPassword, setNewUserPassword] = useState('');
+    const [newUserRole, setNewUserRole] = useState<UserRole>('user');
+    const [userBusy, setUserBusy] = useState(false);
+    const [resetPwTarget, setResetPwTarget] = useState<string | null>(null);
+    const [resetPwValue, setResetPwValue] = useState('');
+
+    const refreshUsers = async () => {
+      try {
+        const list = await api.listUsers();
+        setUsers(list);
+      } catch (err) {
+        onNotify('error', (err as Error).message);
+      }
+    };
+
+    useEffect(() => {
+      refreshUsers();
+    }, []);
 
     // Independent Partial Zero-Out State (Donors vs. Community)
     const [confirmPartialZeroOut, setConfirmPartialZeroOut] = useState<
@@ -82,18 +104,18 @@ export const AdminConsoleView: React.FC<{
     const zeroOutSectionRef = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
-      if (unlockedPassphrase && highlightZeroOut && zeroOutSectionRef.current) {
+      if (highlightZeroOut && zeroOutSectionRef.current) {
         zeroOutSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    }, [unlockedPassphrase, highlightZeroOut]);
+    }, [highlightZeroOut]);
 
     const handleConfirmPartialZeroOut = async () => {
-      if (!unlockedPassphrase || !confirmPartialZeroOut || partialZeroOutBusy) return;
+      if (!confirmPartialZeroOut || partialZeroOutBusy) return;
       const target = confirmPartialZeroOut;
       setPartialZeroOutBusy(true);
       try {
         if (target === 'donors') {
-          const res = await api.zeroOutDonorData(unlockedPassphrase);
+          const res = await api.zeroOutDonorData('');
           setConfirmPartialZeroOut(null);
           await onAfterRestoreOrSeed();
           onNotify(
@@ -101,7 +123,7 @@ export const AdminConsoleView: React.FC<{
             `Zeroed out donor data (${res.deletedDonors} donor(s) and ${res.deletedDonations} donation(s) removed).`
           );
         } else {
-          const res = await api.zeroOutCommunityData(unlockedPassphrase);
+          const res = await api.zeroOutCommunityData('');
           setConfirmPartialZeroOut(null);
           await onAfterRestoreOrSeed();
           onNotify(
@@ -116,20 +138,14 @@ export const AdminConsoleView: React.FC<{
       }
     };
 
-    const handleUnlock = async (e: React.FormEvent) => {
-      e.preventDefault();
-      setAuthError('');
-      const ok = await api.verifyAdminPassphrase(unlockInput);
-      if (!ok) {
-        setAuthError('Invalid Administrator password. Access denied.');
-        return;
-      }
-      setUnlockedPassphrase(unlockInput.trim());
-      setUnlockInput('');
-    };
+    const isMasterAdmin = currentUser.username === 'admin';
 
     const handleExecuteZeroOut = async (e: React.FormEvent) => {
       e.preventDefault();
+      if (!isMasterAdmin) {
+        onNotify('error', 'Only the master admin account (@admin) can zero out the application.');
+        return;
+      }
       if (zeroOutConfirmText.trim().toUpperCase() !== 'ZERO OUT') {
         onNotify('error', 'Please type ZERO OUT in all caps to confirm.');
         return;
@@ -137,7 +153,6 @@ export const AdminConsoleView: React.FC<{
       setZeroOutBusy(true);
       try {
         await api.zeroOutForNewOrganization(zeroOutPassConfirm, resetPassphraseToo);
-        setUnlockedPassphrase(null);
         setZeroOutConfirmText('');
         setZeroOutPassConfirm('');
         onNotify(
@@ -154,7 +169,7 @@ export const AdminConsoleView: React.FC<{
 
     const handleChangePassphrase = async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!unlockedPassphrase) return;
+      if (passwordBusy) return;
       if (nextPassphrase.trim().length < 4) {
         onNotify('error', 'New password must be at least 4 characters.');
         return;
@@ -163,122 +178,43 @@ export const AdminConsoleView: React.FC<{
         onNotify('error', 'New password confirmation does not match.');
         return;
       }
+      setPasswordBusy(true);
+      document.body.classList.add('app-busy');
       try {
-        await api.changeAdminPassphrase(unlockedPassphrase, nextPassphrase.trim());
-        setUnlockedPassphrase(nextPassphrase.trim());
+        await api.changeOwnPassword(currentPassword, nextPassphrase.trim());
+        setCurrentPassword('');
         setNextPassphrase('');
         setNextPassphraseConfirm('');
         await onRefreshAdminStatus();
-        onNotify('success', 'Administrator password updated');
+        onNotify('success', 'Password updated');
       } catch (err) {
         onNotify('error', (err as Error).message);
+      } finally {
+        setPasswordBusy(false);
+        document.body.classList.remove('app-busy');
       }
     };
 
-    // LOCKED GATE: Require Administrator Password
-    if (!unlockedPassphrase) {
-      return (
-        <div className="max-w-md mx-auto mt-12 bg-white rounded-2xl border border-slate-200 shadow-md p-7 space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-slate-900 text-white shrink-0">
-              <Lock className="w-6 h-6" />
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600">
-                Restricted Access
-              </span>
-              <h1 className="text-lg font-bold text-slate-900">
-                Administrator Console Locked
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                Enter the Administrator Password to access organization reset (zero-out), database overwrite, and security settings.
-              </p>
-            </div>
-          </div>
-
-          {adminStatus.usingDefaultPassphrase && (
-            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-950">
-              Initial default password: <code className="font-mono font-bold bg-white px-1.5 py-0.5 rounded border border-amber-300">admin</code>
-              <span className="block text-[11px] text-amber-800 mt-0.5">
-                You can set your own custom Administrator password once unlocked.
-              </span>
-            </div>
-          )}
-
-          <form onSubmit={handleUnlock} className="space-y-3.5" autoComplete="off">
-            <div>
-              <label className={labelCls}>Administrator Password</label>
-              <div className="relative">
-                <input
-                  type={showUnlockPassword ? 'text' : 'password'}
-                  required
-                  autoFocus
-                  autoComplete="new-password"
-                  className={`${inputCls} pr-10`}
-                  placeholder="Enter Admin Password..."
-                  value={unlockInput}
-                  onChange={(e) => setUnlockInput(e.target.value)}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowUnlockPassword(!showUnlockPassword)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1"
-                  title={showUnlockPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showUnlockPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
-              </div>
-            </div>
-            {authError && (
-              <div className="rounded-lg bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700 font-medium">
-                {authError}
-              </div>
-            )}
-            <button
-              type="submit"
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800"
-            >
-              <Unlock className="w-4 h-4" />
-              Unlock Administrator Console
-            </button>
-          </form>
-        </div>
-      );
-    }
-
-    // UNLOCKED ADMINISTRATOR CONSOLE
     return (
       <div className="max-w-4xl space-y-6">
-        {/* Header with Lock Session button */}
+        {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900 text-white rounded-xl p-5">
           <div className="flex items-center gap-3">
             <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-300">
-              <Unlock className="w-5 h-5" />
+              <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-lg font-bold">Administrator Console</h1>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/20 text-emerald-300">
-                  Unlocked
+                  Admin Access
                 </span>
               </div>
               <p className="text-xs text-slate-300">
-                Session automatically locks as soon as you leave this screen.
+                Signed in as {currentUser.display_name} (@{currentUser.username})
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setUnlockedPassphrase(null)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white border border-slate-700"
-          >
-            <Lock className="w-3.5 h-3.5" />
-            Lock Admin Console
-          </button>
         </div>
 
         {/* Organization & Tax Receipt Settings (Admin Protected) */}
@@ -431,7 +367,7 @@ export const AdminConsoleView: React.FC<{
               type="button"
               onClick={async () => {
                 try {
-                  const res = await api.restoreDatabase(unlockedPassphrase);
+                  const res = await api.restoreDatabase('');
                   if (!res.canceled) {
                     await onAfterRestoreOrSeed();
                     onNotify('success', `Restored database from ${res.filePath}`);
@@ -450,7 +386,7 @@ export const AdminConsoleView: React.FC<{
               type="button"
               onClick={async () => {
                 try {
-                  const res = await api.overwriteJsonArchiveDialog(unlockedPassphrase);
+                  const res = await api.overwriteJsonArchiveDialog('');
                   if (!res.canceled) {
                     await onAfterRestoreOrSeed();
                     onNotify(
@@ -472,7 +408,7 @@ export const AdminConsoleView: React.FC<{
               type="button"
               onClick={async () => {
                 try {
-                  await api.seedDemoData(unlockedPassphrase);
+                  await api.seedDemoData('');
                   await onAfterRestoreOrSeed();
                   onNotify('success', 'Sample demo organization records loaded');
                 } catch (err) {
@@ -487,14 +423,16 @@ export const AdminConsoleView: React.FC<{
           </div>
         </div>
 
-        {/* Change Administrator Password */}
+        {/* Change Password */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-slate-600" />
-              Change Administrator Password
+              {isMasterAdmin
+                ? 'Change Administrator Password'
+                : `Change Password (@${currentUser.username})`}
             </h2>
-            {adminStatus.usingDefaultPassphrase && (
+            {isMasterAdmin && adminStatus.usingDefaultPassphrase && (
               <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
                 Currently using default ("admin")
               </span>
@@ -503,8 +441,20 @@ export const AdminConsoleView: React.FC<{
           <form
             onSubmit={handleChangePassphrase}
             autoComplete="off"
-            className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end"
+            className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end"
           >
+            <div>
+              <label className={labelCls}>Current Password</label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                className={inputCls}
+                placeholder="Current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+              />
+            </div>
             <div>
               <label className={labelCls}>New Password</label>
               <div className="relative">
@@ -546,12 +496,277 @@ export const AdminConsoleView: React.FC<{
             </div>
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+              disabled={passwordBusy}
+              className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg text-white text-xs font-semibold transition ${
+                passwordBusy
+                  ? 'bg-emerald-800 translate-y-px shadow-inner cursor-wait opacity-80'
+                  : 'bg-emerald-600 hover:bg-emerald-700 active:translate-y-px active:shadow-inner'
+              }`}
             >
               <CheckCircle2 className="w-4 h-4" />
-              Save New Password
+              {passwordBusy ? 'Saving...' : 'Save New Password'}
             </button>
           </form>
+        </div>
+
+        {/* User Accounts & Admin Rights */}
+        <div
+          data-testid="admin-section-users"
+          className="bg-white rounded-xl border border-slate-200 p-6 space-y-5 shadow-xs"
+        >
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-lg bg-indigo-50 text-indigo-700">
+              <Users className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                User Accounts &amp; Admin Rights
+              </h2>
+              <p className="text-xs text-slate-500">
+                Create app logins for team members and grant or revoke Administrator rights.
+              </p>
+            </div>
+          </div>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setUserBusy(true);
+              try {
+                await api.createUser({
+                  username: newUsername,
+                  display_name: newDisplayName,
+                  password: newUserPassword,
+                  role: newUserRole,
+                });
+                setNewUsername('');
+                setNewDisplayName('');
+                setNewUserPassword('');
+                setNewUserRole('user');
+                await refreshUsers();
+                onNotify('success', 'User account created');
+              } catch (err) {
+                onNotify('error', (err as Error).message);
+              } finally {
+                setUserBusy(false);
+              }
+            }}
+            className="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end bg-slate-50 p-4 rounded-xl border border-slate-200"
+            autoComplete="off"
+          >
+            <div>
+              <label className={labelCls}>Username</label>
+              <input
+                type="text"
+                required
+                className={inputCls}
+                placeholder="e.g. jane.doe"
+                value={newUsername}
+                onChange={(e) => setNewUsername(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Display Name</label>
+              <input
+                type="text"
+                required
+                className={inputCls}
+                placeholder="e.g. Jane Doe"
+                value={newDisplayName}
+                onChange={(e) => setNewDisplayName(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Password</label>
+              <input
+                type="password"
+                required
+                minLength={4}
+                autoComplete="new-password"
+                className={inputCls}
+                placeholder="Min. 4 chars"
+                value={newUserPassword}
+                onChange={(e) => setNewUserPassword(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Role</label>
+              <select
+                className={inputCls}
+                value={newUserRole}
+                onChange={(e) => setNewUserRole(e.target.value === 'admin' ? 'admin' : 'user')}
+              >
+                <option value="user">Standard User</option>
+                <option value="admin">Administrator</option>
+              </select>
+            </div>
+            <button
+              type="submit"
+              disabled={userBusy}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-60"
+            >
+              <UserPlus className="w-4 h-4" />
+              Add User
+            </button>
+          </form>
+
+          <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+            {users.map((u) => {
+              const isSelf = u.username === currentUser.username;
+              const isMasterAdminRow = u.username === 'admin';
+              const isProtectedAdminRow = isMasterAdminRow && !isMasterAdmin;
+              return (
+                <div
+                  key={u.username}
+                  className="p-3.5 flex flex-wrap items-center justify-between gap-3 bg-white"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-900">
+                        {u.display_name}
+                      </span>
+                      <span className="text-xs text-slate-500 font-mono">@{u.username}</span>
+                      {u.role === 'admin' ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                          <ShieldCheck className="w-3 h-3" />
+                          Admin
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700">
+                          User
+                        </span>
+                      )}
+                      {!u.active && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">
+                          Disabled
+                        </span>
+                      )}
+                      {isSelf && (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                          You
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {resetPwTarget === u.username && !isProtectedAdminRow ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="password"
+                          minLength={4}
+                          placeholder="New password..."
+                          className="px-2.5 py-1 text-xs border border-slate-300 rounded-lg"
+                          value={resetPwValue}
+                          onChange={(e) => setResetPwValue(e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await api.updateUser(u.username, { password: resetPwValue });
+                              setResetPwTarget(null);
+                              setResetPwValue('');
+                              onNotify('success', `Password updated for @${u.username}`);
+                            } catch (err) {
+                              onNotify('error', (err as Error).message);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetPwTarget(null);
+                            setResetPwValue('');
+                          }}
+                          className="px-2 py-1 rounded-lg border border-slate-300 text-xs text-slate-600 hover:bg-slate-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isProtectedAdminRow}
+                        onClick={() => {
+                          setResetPwTarget(u.username);
+                          setResetPwValue('');
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        Reset Password
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      disabled={isProtectedAdminRow || isMasterAdminRow}
+                      onClick={async () => {
+                        try {
+                          await api.updateUser(u.username, {
+                            role: u.role === 'admin' ? 'user' : 'admin',
+                          });
+                          await refreshUsers();
+                          onNotify(
+                            'success',
+                            u.role === 'admin'
+                              ? `Revoked admin rights from @${u.username}`
+                              : `Granted admin rights to @${u.username}`
+                          );
+                        } catch (err) {
+                          onNotify('error', (err as Error).message);
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      {u.role === 'admin' ? 'Revoke Admin' : 'Make Admin'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isSelf || isProtectedAdminRow}
+                      onClick={async () => {
+                        try {
+                          await api.updateUser(u.username, { active: !u.active });
+                          await refreshUsers();
+                          onNotify(
+                            'success',
+                            u.active ? `Disabled @${u.username}` : `Enabled @${u.username}`
+                          );
+                        } catch (err) {
+                          onNotify('error', (err as Error).message);
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      {u.active ? 'Disable' : 'Enable'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={isSelf || isMasterAdminRow}
+                      onClick={async () => {
+                        try {
+                          await api.deleteUser(u.username);
+                          await refreshUsers();
+                          onNotify('success', `Deleted @${u.username}`);
+                        } catch (err) {
+                          onNotify('error', (err as Error).message);
+                        }
+                      }}
+                      className="p-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 disabled:opacity-40"
+                      title="Delete user"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* DANGER ZONE (BOTTOM OF PAGE): ZERO OUT FOR NEW ORGANIZATION */}
@@ -559,7 +774,7 @@ export const AdminConsoleView: React.FC<{
           ref={zeroOutSectionRef}
           data-testid="admin-section-zero-out-app"
           className={`rounded-2xl border-2 p-6 space-y-5 bg-white shadow-xs ${highlightZeroOut ? 'border-rose-500 ring-4 ring-rose-500/10' : 'border-rose-300'
-            }`}
+            } ${!isMasterAdmin ? 'opacity-65' : ''}`}
         >
           <div className="flex items-start justify-between gap-4 border-b border-rose-100 pb-4">
             <div className="flex items-start gap-3">
@@ -568,7 +783,7 @@ export const AdminConsoleView: React.FC<{
               </div>
               <div>
                 <span className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
-                  Strictly Admin Function • Factory Reset
+                  Master Admin Account Function • Factory Reset
                 </span>
                 <h2 className="text-lg font-bold text-slate-900">
                   Zero Out Application for a New Organization
@@ -612,7 +827,13 @@ export const AdminConsoleView: React.FC<{
           </div>
 
           {/* Step 2: Confirm & Execute Zero-Out */}
+          {!isMasterAdmin && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-950 font-medium">
+              Disabled: Only the master <code className="font-mono font-bold">admin</code> account can zero out the application. You are signed in as <code className="font-mono font-bold">@{currentUser.username}</code>.
+            </div>
+          )}
           <form onSubmit={handleExecuteZeroOut} className="space-y-4" autoComplete="off">
+            <fieldset disabled={!isMasterAdmin} className="space-y-4 disabled:opacity-60">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className={labelCls}>
@@ -654,6 +875,7 @@ export const AdminConsoleView: React.FC<{
               <button
                 type="submit"
                 disabled={
+                  !isMasterAdmin ||
                   zeroOutBusy ||
                   zeroOutConfirmText.trim().toUpperCase() !== 'ZERO OUT' ||
                   !zeroOutPassConfirm
@@ -666,6 +888,7 @@ export const AdminConsoleView: React.FC<{
                   : 'Zero Out App for New Organization'}
               </button>
             </div>
+            </fieldset>
           </form>
         </div>
 

@@ -494,6 +494,24 @@ export type CommunityContactInput = Omit<
   'id' | 'created_at' | 'updated_at' | 'display_name'
 >;
 
+export type UserRole = 'admin' | 'user';
+
+export interface AppUser {
+  username: string;
+  display_name: string;
+  role: UserRole;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateUserInput {
+  username: string;
+  display_name: string;
+  password: string;
+  role: UserRole;
+}
+
 export interface AdminStatus {
   passphraseConfigured: boolean;
   usingDefaultPassphrase?: boolean;

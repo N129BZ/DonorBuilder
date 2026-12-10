@@ -1,6 +1,7 @@
 import React from 'react';
 import { X, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import type { GrantStatus, ThankYouStatus } from '../../shared/types';
+import { formatDateDisplay } from '../../shared/formatters';
 
 export interface ToastMessage {
   id: number;
@@ -138,13 +139,14 @@ export const ThankYouBadge: React.FC<{ status: ThankYouStatus; sentDate?: string
   sentDate,
 }) => {
   if (status === 'Sent') {
+    const formattedDate = sentDate ? formatDateDisplay(sentDate) : '';
     return (
       <span
-        title={sentDate ? `Sent on ${sentDate}` : 'Sent'}
+        title={formattedDate ? `Sent on ${formattedDate}` : 'Sent'}
         className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800"
       >
         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-        Sent {sentDate ? `(${sentDate})` : ''}
+        Sent {formattedDate ? `(${formattedDate})` : ''}
       </span>
     );
   }

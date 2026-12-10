@@ -1,8 +1,10 @@
 import type {
   AdminStatus,
   AnnualTaxStatement,
+  AppUser,
   CommunityContact,
   CommunityContactInput,
+  CreateUserInput,
   CsvImportTarget,
   CsvPreviewResult,
   DashboardSummary,
@@ -24,6 +26,7 @@ import type {
   OrgSettings,
   ReportsBundle,
   ThankYouMethod,
+  UserRole,
 } from '../shared/types';
 
 export interface AppInfo {
@@ -89,6 +92,20 @@ export interface DonorApi {
     noMargins?: boolean;
     landscape?: boolean;
   }): Promise<{ ok: boolean }>;
+  importLogoImage(): Promise<{ canceled: boolean; logoUrl?: string }>;
+
+  // App Authentication & User Management
+  getCurrentUser(): Promise<AppUser | null>;
+  login(username: string, password: string): Promise<AppUser | null>;
+  logout(): Promise<{ ok: boolean }>;
+  changeOwnPassword(currentPassword: string, newPassword: string): Promise<{ ok: boolean }>;
+  listUsers(): Promise<AppUser[]>;
+  createUser(input: CreateUserInput): Promise<AppUser>;
+  updateUser(
+    username: string,
+    updates: { display_name?: string; role?: UserRole; active?: boolean; password?: string }
+  ): Promise<AppUser>;
+  deleteUser(username: string): Promise<{ ok: boolean }>;
 
   // Administrator Security & Strictly Admin-Only Zero-Out
   getAdminStatus(): Promise<AdminStatus>;

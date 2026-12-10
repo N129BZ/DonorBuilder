@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -16,9 +16,11 @@ import {
   ZoomIn,
   ZoomOut,
   Building2,
+  LogOut,
 } from 'lucide-react';
 import type {
   AdminStatus,
+  AppUser,
   AppView,
   CommunityContact,
   CommunityContactInput,
@@ -46,6 +48,7 @@ import { api, AppInfo } from './api';
 import { Modal, ToastMessage, ToastStack } from './components/ui';
 import { ImportCenterModal } from './components/ImportCenterModal';
 import { WelcomeOnboardingView } from './views/WelcomeOnboardingView';
+import { LoginView } from './views/LoginView';
 import { AdminConsoleView } from './views/AdminConsoleView';
 import { DashboardView } from './views/DashboardView';
 import { DonorFormModal, DonorsView } from './views/DonorsView';
@@ -81,7 +84,7 @@ const fallbackOrg: OrgSettings = {
   thank_you_template: '',
   tax_statement_boilerplate: '',
   thank_you_logo_enabled: true,
-  thank_you_logo_url: './images/HLHFH-logo.png',
+  thank_you_logo_url: './images/donorbuilder-icon.svg',
   thank_you_logo_position: 'top-left',
   thank_you_logo_height: 56,
   thank_you_logo_offset_x: 0,
@@ -99,6 +102,7 @@ const fallbackOrg: OrgSettings = {
 
 export const App: React.FC = () => {
   const [initialLoaded, setInitialLoaded] = useState(false);
+  const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [view, setView] = useState<AppView>('dashboard');
   const [org, setOrg] = useState<OrgSettings>(fallbackOrg);
   const [adminStatus, setAdminStatus] = useState<AdminStatus>({
@@ -158,6 +162,7 @@ export const App: React.FC = () => {
   const refreshAll = useCallback(async () => {
     try {
       const [
+        userData,
         orgData,
         adminData,
         infoData,
@@ -170,6 +175,7 @@ export const App: React.FC = () => {
         grantPaymentsData,
         communityData,
       ] = await Promise.all([
+        api.getCurrentUser(),
         api.getOrgSettings(),
         api.getAdminStatus(),
         api.getAppInfo(),
@@ -182,6 +188,7 @@ export const App: React.FC = () => {
         api.listGrantPayments(),
         api.listCommunityContacts({ status: 'All' }),
       ]);
+      setCurrentUser(userData);
       setOrg(orgData);
       setAdminStatus(adminData);
       setAppInfo(infoData);
@@ -571,6 +578,10 @@ export const App: React.FC = () => {
     const unsubscribe = api.onMenuCommand((cmd) => {
       if (cmd.type === 'navigate') {
         setHighlightAdminZeroOut(false);
+        if ((cmd.view === 'admin' || cmd.view === 'settings') && currentUser?.role !== 'admin') {
+          notify('error', 'Administrator privileges are required to access Admin Console.');
+          return;
+        }
         if (cmd.view === 'csv-mapper') {
           setCsvMapperReturnView((curr) =>
             curr === 'csv-mapper' ? 'dashboard' : curr
@@ -595,6 +606,10 @@ export const App: React.FC = () => {
         } else if (cmd.modal === 'import-center') {
           setImportCenterOpen(true);
         } else if (cmd.modal === 'admin-zero-out') {
+          if (currentUser?.role !== 'admin') {
+            notify('error', 'Administrator privileges are required to access Admin Console.');
+            return;
+          }
           setHighlightAdminZeroOut(true);
           setView('admin');
         } else if (cmd.modal === 'about') setAboutOpen(true);
@@ -624,38 +639,60 @@ export const App: React.FC = () => {
   ]);
 
   // CRUD Mutations
-  const handleSaveDonor = async (input: DonorInput, id?: number) => {
-    if (id) {
-      await api.updateDonor(id, input);
-      notify('success', 'Donor profile updated');
-    } else {
-      await api.createDonor(input);
-      notify('success', 'New donor created');
+  const busyCountRef = useRef(0);
+  const withWaitCursor = useCallback(async <T,>(fn: () => Promise<T>): Promise<T> => {
+    busyCountRef.current += 1;
+    document.body.classList.add('app-busy');
+    try {
+      return await fn();
+    } finally {
+      busyCountRef.current = Math.max(0, busyCountRef.current - 1);
+      if (busyCountRef.current === 0) {
+        document.body.classList.remove('app-busy');
+      }
     }
-    await refreshAll();
+  }, []);
+
+  const handleSaveDonor = async (input: DonorInput, id?: number) => {
+    await withWaitCursor(async () => {
+      if (id) {
+        await api.updateDonor(id, input);
+        notify('success', 'Donor profile updated');
+      } else {
+        await api.createDonor(input);
+        notify('success', 'New donor created');
+      }
+      await refreshAll();
+    });
   };
 
   const handleDeleteDonor = async (id: number) => {
-    await api.deleteDonor(id);
-    notify('info', 'Donor deleted');
-    await refreshAll();
+    await withWaitCursor(async () => {
+      await api.deleteDonor(id);
+      notify('info', 'Donor deleted');
+      await refreshAll();
+    });
   };
 
   const handleSaveDonation = async (input: DonationInput, id?: number) => {
-    if (id) {
-      await api.updateDonation(id, input);
-      notify('success', 'Donation updated');
-    } else {
-      await api.createDonation(input);
-      notify('success', 'Donation recorded');
-    }
-    await refreshAll();
+    await withWaitCursor(async () => {
+      if (id) {
+        await api.updateDonation(id, input);
+        notify('success', 'Donation updated');
+      } else {
+        await api.createDonation(input);
+        notify('success', 'Donation recorded');
+      }
+      await refreshAll();
+    });
   };
 
   const handleDeleteDonation = async (id: number) => {
-    await api.deleteDonation(id);
-    notify('info', 'Donation removed');
-    await refreshAll();
+    await withWaitCursor(async () => {
+      await api.deleteDonation(id);
+      notify('info', 'Donation removed');
+      await refreshAll();
+    });
   };
 
   const handleMarkThankYouSent = async (
@@ -664,98 +701,122 @@ export const App: React.FC = () => {
     method: ThankYouMethod,
     sentBy: string
   ) => {
-    const count = await api.markThankYouSent(ids, sentDate, method, sentBy);
-    notify('success', `Marked ${count} thank-you letter${count === 1 ? '' : 's'} as sent`);
-    await refreshAll();
+    await withWaitCursor(async () => {
+      const count = await api.markThankYouSent(ids, sentDate, method, sentBy);
+      notify('success', `Marked ${count} thank-you letter${count === 1 ? '' : 's'} as sent`);
+      await refreshAll();
+    });
   };
 
   const handleSaveGrantor = async (input: GrantorInput, id?: number) => {
-    if (id) {
-      await api.updateGrantor(id, input);
-      notify('success', 'Grantor organization updated');
-    } else {
-      await api.createGrantor(input);
-      notify('success', 'Grantor organization added');
-    }
-    await refreshAll();
+    await withWaitCursor(async () => {
+      if (id) {
+        await api.updateGrantor(id, input);
+        notify('success', 'Grantor organization updated');
+      } else {
+        await api.createGrantor(input);
+        notify('success', 'Grantor organization added');
+      }
+      await refreshAll();
+    });
   };
 
   const handleDeleteGrantor = async (id: number) => {
-    await api.deleteGrantor(id);
-    notify('info', 'Grantor organization deleted');
-    await refreshAll();
+    await withWaitCursor(async () => {
+      await api.deleteGrantor(id);
+      notify('info', 'Grantor organization deleted');
+      await refreshAll();
+    });
   };
 
   const handleSaveGrant = async (input: GrantApplicationInput, id?: number) => {
-    if (id) {
-      await api.updateGrantApplication(id, input);
-      notify('success', 'Grant record updated');
-    } else {
-      await api.createGrantApplication(input);
-      notify('success', 'Grant application created');
-    }
-    await refreshAll();
+    await withWaitCursor(async () => {
+      if (id) {
+        await api.updateGrantApplication(id, input);
+        notify('success', 'Grant record updated');
+      } else {
+        await api.createGrantApplication(input);
+        notify('success', 'Grant application created');
+      }
+      await refreshAll();
+    });
   };
 
   const handleDeleteGrant = async (id: number) => {
-    await api.deleteGrantApplication(id);
-    notify('info', 'Grant application deleted');
-    await refreshAll();
+    await withWaitCursor(async () => {
+      await api.deleteGrantApplication(id);
+      notify('info', 'Grant application deleted');
+      await refreshAll();
+    });
   };
 
   const handleCreateGrantPayment = async (input: GrantPaymentInput) => {
-    await api.createGrantPayment(input);
-    notify('success', 'Grant payment disbursement recorded');
-    await refreshAll();
+    await withWaitCursor(async () => {
+      await api.createGrantPayment(input);
+      notify('success', 'Grant payment disbursement recorded');
+      await refreshAll();
+    });
   };
 
   const handleDeleteGrantPayment = async (id: number) => {
-    await api.deleteGrantPayment(id);
-    notify('info', 'Grant disbursement removed');
-    await refreshAll();
+    await withWaitCursor(async () => {
+      await api.deleteGrantPayment(id);
+      notify('info', 'Grant disbursement removed');
+      await refreshAll();
+    });
   };
 
   const handleSaveFund = async (input: FundInput, id?: number) => {
-    if (id) {
-      await api.updateFund(id, input);
-      notify('success', 'Fund updated');
-    } else {
-      await api.createFund(input);
-      notify('success', 'Fund created');
-    }
-    await refreshAll();
+    await withWaitCursor(async () => {
+      if (id) {
+        await api.updateFund(id, input);
+        notify('success', 'Fund updated');
+      } else {
+        await api.createFund(input);
+        notify('success', 'Fund created');
+      }
+      await refreshAll();
+    });
   };
 
   const handleDeleteFund = async (id: number) => {
-    await api.deleteFund(id);
-    notify('info', 'Fund removed');
-    await refreshAll();
+    await withWaitCursor(async () => {
+      await api.deleteFund(id);
+      notify('info', 'Fund removed');
+      await refreshAll();
+    });
   };
 
   const handleSaveCommunityContact = async (
     input: CommunityContactInput,
     id?: number
   ) => {
-    if (id) {
-      await api.updateCommunityContact(id, input);
-      notify('success', 'Community contact updated');
-    } else {
-      await api.createCommunityContact(input);
-      notify('success', 'Community contact added');
-    }
-    await refreshAll();
+    await withWaitCursor(async () => {
+      if (id) {
+        await api.updateCommunityContact(id, input);
+        notify('success', 'Community contact updated');
+      } else {
+        await api.createCommunityContact(input);
+        notify('success', 'Community contact added');
+      }
+      await refreshAll();
+    });
   };
 
   const handleDeleteCommunityContact = async (id: number) => {
-    await api.deleteCommunityContact(id);
-    notify('info', 'Community contact deleted');
-    await refreshAll();
+    await withWaitCursor(async () => {
+      await api.deleteCommunityContact(id);
+      notify('info', 'Community contact deleted');
+      await refreshAll();
+    });
   };
 
   const handlePromoteCommunityContact = async (id: number) => {
-    const donor = await api.promoteCommunityContactToDonor(id);
-    notify('success', `Created donor profile for "${donor.display_name}"`);
-    await refreshAll();
+    await withWaitCursor(async () => {
+      const donor = await api.promoteCommunityContactToDonor(id);
+      notify('success', `Created donor profile for "${donor.display_name}"`);
+      await refreshAll();
+    });
   };
 
   if (!initialLoaded) {
@@ -763,6 +824,24 @@ export const App: React.FC = () => {
       <div className="h-screen w-screen flex items-center justify-center bg-slate-50 text-slate-500 text-sm">
         Opening DonorBuilder database...
       </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <>
+        <LoginView
+          adminStatus={adminStatus}
+          onLoginSuccess={(user) => {
+            setCurrentUser(user);
+            refreshAll();
+          }}
+        />
+        <ToastStack
+          toasts={toasts}
+          onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+        />
+      </>
     );
   }
 
@@ -918,16 +997,20 @@ export const App: React.FC = () => {
           },
         ],
       },
-      {
-        label: 'Administration (Restricted)',
-        items: [
-          {
-            id: 'admin',
-            title: 'Admin Console',
-            icon: <ShieldAlert className="w-4 h-4" />,
-          },
-        ],
-      },
+      ...(currentUser.role === 'admin'
+        ? [
+            {
+              label: 'Administration (Restricted)',
+              items: [
+                {
+                  id: 'admin' as AppView,
+                  title: 'Admin Console',
+                  icon: <ShieldAlert className="w-4 h-4" />,
+                },
+              ],
+            },
+          ]
+        : []),
     ];
 
   return (
@@ -1005,16 +1088,43 @@ export const App: React.FC = () => {
           ))}
         </nav>
 
-        <div className="p-3 border-t border-slate-800 text-[11px] text-slate-400 flex items-center justify-between">
-          <span className="truncate">{org.org_name || 'Unconfigured Org'}</span>
-          <button
-            type="button"
-            onClick={() => setAboutOpen(true)}
-            className="p-1 text-slate-400 hover:text-white rounded"
-            title="About & Keyboard Shortcuts"
-          >
-            <HelpCircle className="w-4 h-4" />
-          </button>
+        <div className="p-3 border-t border-slate-800 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-slate-300">
+            <div className="min-w-0">
+              <div className="font-semibold text-white truncate">{currentUser.display_name}</div>
+              <div className="text-[10px] text-slate-400 truncate">
+                @{currentUser.username} •{' '}
+                <span className={currentUser.role === 'admin' ? 'text-rose-400 font-semibold' : 'text-emerald-400'}>
+                  {currentUser.role === 'admin' ? 'Admin' : 'User'}
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                await api.logout();
+                setCurrentUser(null);
+                setAdminSettingsAuthorized(false);
+                setView('dashboard');
+              }}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-medium shrink-0"
+              title="Sign Out"
+            >
+              <LogOut className="w-3 h-3" />
+              Sign Out
+            </button>
+          </div>
+          <div className="text-[11px] text-slate-400 flex items-center justify-between">
+            <span className="truncate">{org.org_name || 'Unconfigured Org'}</span>
+            <button
+              type="button"
+              onClick={() => setAboutOpen(true)}
+              className="p-1 text-slate-400 hover:text-white rounded"
+              title="About & Keyboard Shortcuts"
+            >
+              <HelpCircle className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -1213,9 +1323,11 @@ export const App: React.FC = () => {
               donations={donations}
               org={org}
               onUpdateOrg={async (updated) => {
-                const next = await api.updateOrgSettings(updated);
-                setOrg(next);
-                notify('success', 'Thank-you letter logo settings saved');
+                await withWaitCursor(async () => {
+                  const next = await api.updateOrgSettings(updated);
+                  setOrg(next);
+                  notify('success', 'Thank-you letter logo settings saved');
+                });
               }}
               onMarkSent={handleMarkThankYouSent}
               onExportPdf={handleExportPdf}
@@ -1303,14 +1415,16 @@ export const App: React.FC = () => {
             />
           )}
 
-          {view === 'settings' && adminSettingsAuthorized && (
+          {currentUser.role === 'admin' && view === 'settings' && adminSettingsAuthorized && (
             <SettingsView
               org={org}
               appInfo={appInfo}
               onSaveOrg={async (updated) => {
-                const next = await api.updateOrgSettings(updated);
-                setOrg(next);
-                notify('success', 'Organization settings saved');
+                await withWaitCursor(async () => {
+                  const next = await api.updateOrgSettings(updated);
+                  setOrg(next);
+                  notify('success', 'Organization settings saved');
+                });
               }}
               onBackupDb={handleBackupDb}
               onExportJsonArchive={handleExportJsonArchive}
@@ -1322,8 +1436,10 @@ export const App: React.FC = () => {
             />
           )}
 
-          {(view === 'admin' || (view === 'settings' && !adminSettingsAuthorized)) && (
+          {currentUser.role === 'admin' &&
+            (view === 'admin' || (view === 'settings' && !adminSettingsAuthorized)) && (
             <AdminConsoleView
+              currentUser={currentUser}
               adminStatus={adminStatus}
               appInfo={appInfo}
               highlightZeroOut={highlightAdminZeroOut}

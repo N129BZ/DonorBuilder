@@ -60,6 +60,11 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     });
     expect(adminSubmenuLabels).toEqual(['Administrator Console']);
 
+    // 1b. Sign in at the app Login Screen using default admin credentials
+    await page.getByPlaceholder('Enter username...').fill('admin');
+    await page.getByPlaceholder('Enter password...').fill('admin');
+    await page.getByRole('button', { name: 'Sign In' }).click();
+
     // 2. Brand-new database opens 100% EMPTY at Welcome & Import Screen!
     await expect(
       page.getByRole('heading', { name: 'Welcome to DonorBuilder' })
@@ -151,19 +156,8 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(pager).toBeHidden();
 
-    // 4. Open strictly protected Admin Console -> verify locked gate & wrong password rejection
+    // 4. Open Admin Console (directly accessible when signed in with admin rights)
     await page.getByRole('button', { name: 'Admin Console' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'Administrator Console Locked' })
-    ).toBeVisible();
-
-    await page.getByPlaceholder('Enter Admin Password...').fill('wrong-pin');
-    await page.getByRole('button', { name: 'Unlock Administrator Console' }).click();
-    await expect(page.getByText(/Invalid Administrator password/i)).toBeVisible();
-
-    // Unlock with initial default Admin password ('admin')
-    await page.getByPlaceholder('Enter Admin Password...').fill('admin');
-    await page.getByRole('button', { name: 'Unlock Administrator Console' }).click();
     await expect(
       page.getByRole('heading', { name: 'Zero Out Application for a New Organization' })
     ).toBeVisible();
@@ -321,8 +315,6 @@ test('Empty-database import onboarding, Admin-protected zero-out, and full GUI w
 
     // 7. Verify independent Zero Out Community Data vs. Zero Out Donor Data in Admin Console
     await page.getByRole('button', { name: /Admin Console/i }).click();
-    await page.getByPlaceholder('Enter Admin Password...').fill('admin');
-    await page.getByRole('button', { name: 'Unlock Administrator Console' }).click();
 
     const adminCsvCard = page.getByTestId('admin-section-csv-import-export');
     await expect(adminCsvCard).toContainText('7 donor(s)');
@@ -434,6 +426,9 @@ test('View menu zoom controls adjust zoomFactor, sync menu checkmarks, and persi
   const app1 = await electron.launch(launchOpts);
   try {
     const page1 = await app1.firstWindow();
+    await page1.getByPlaceholder('Enter username...').fill('admin');
+    await page1.getByPlaceholder('Enter password...').fill('admin');
+    await page1.getByRole('button', { name: 'Sign In' }).click();
     await expect(page1.getByRole('button', { name: /Current zoom 100%/i })).toBeVisible();
 
     // Verify View menu has Zoom 150% preset and click it via Electron Menu API
@@ -464,6 +459,9 @@ test('View menu zoom controls adjust zoomFactor, sync menu checkmarks, and persi
   const app2 = await electron.launch(launchOpts);
   try {
     const page2 = await app2.firstWindow();
+    await page2.getByPlaceholder('Enter username...').fill('admin');
+    await page2.getByPlaceholder('Enter password...').fill('admin');
+    await page2.getByRole('button', { name: 'Sign In' }).click();
     await expect(page2.getByRole('button', { name: /Current zoom 150%/i })).toBeVisible();
     const persistedZoom = await app2.evaluate(({ BrowserWindow }) =>
       BrowserWindow.getAllWindows()[0].webContents.getZoomFactor()
@@ -475,7 +473,7 @@ test('View menu zoom controls adjust zoomFactor, sync menu checkmarks, and persi
   }
 });
 
-test('Thank-you letter logo placeholder renders HLHFH-logo.png and saves adjustable position', async () => {
+test('Thank-you letter logo placeholder renders donorbuilder-icon.svg and saves adjustable position', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'donorbuilder-e2e-logo-'));
   const dbPath = path.join(tmpDir, 'e2e-logo.sqlite');
 
@@ -496,11 +494,15 @@ test('Thank-you letter logo placeholder renders HLHFH-logo.png and saves adjusta
     const page = await app.firstWindow();
     await page.setViewportSize({ width: 1380, height: 880 });
 
+    await page.getByPlaceholder('Enter username...').fill('admin');
+    await page.getByPlaceholder('Enter password...').fill('admin');
+    await page.getByRole('button', { name: 'Sign In' }).click();
+
     // Load sample organization from Welcome screen so pending thank-you letters exist
     await page.getByRole('button', { name: /Load Sample Demo Organization/i }).click();
     await page.getByRole('button', { name: /Thank-You Letters/i }).click();
 
-    const logoImg = page.locator('img[src="./images/HLHFH-logo.png"]').first();
+    const logoImg = page.locator('img[src="./images/donorbuilder-icon.svg"]').first();
     await expect(logoImg).toBeVisible();
     expect(await logoImg.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 
@@ -526,7 +528,7 @@ test('Thank-you letter logo placeholder renders HLHFH-logo.png and saves adjusta
 
     const savedOrg = await page.evaluate(() => window.donorApi.getOrgSettings());
     expect(savedOrg.thank_you_logo_position).toBe('top-right');
-    expect(savedOrg.thank_you_logo_url).toBe('./images/HLHFH-logo.png');
+    expect(savedOrg.thank_you_logo_url).toBe('./images/donorbuilder-icon.svg');
     expect(savedOrg.thank_you_signature_enabled).toBe(true);
     expect(savedOrg.thank_you_signature_font).toBe('Dancing Script');
     expect(savedOrg.thank_you_signature_color).toBe('#1e3a8a');
@@ -556,6 +558,10 @@ test('Records In-Kind donation without dollar value and renders item description
   try {
     const page = await app.firstWindow();
     await page.setViewportSize({ width: 1380, height: 880 });
+
+    await page.getByPlaceholder('Enter username...').fill('admin');
+    await page.getByPlaceholder('Enter password...').fill('admin');
+    await page.getByRole('button', { name: 'Sign In' }).click();
 
     await page.getByRole('button', { name: /Load Sample Demo Organization/i }).click();
     await page.getByRole('button', { name: /Donations Ledger/i }).click();
@@ -598,6 +604,10 @@ test('Assigns a specific Fund as default for entering donations', async () => {
   try {
     const page = await app.firstWindow();
     await page.setViewportSize({ width: 1380, height: 880 });
+
+    await page.getByPlaceholder('Enter username...').fill('admin');
+    await page.getByPlaceholder('Enter password...').fill('admin');
+    await page.getByRole('button', { name: 'Sign In' }).click();
 
     await page.getByRole('button', { name: /Load Sample Demo Organization/i }).click();
     await page.getByRole('button', { name: /Funds & Campaigns/i }).click();

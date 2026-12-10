@@ -8,9 +8,10 @@ import {
   FileText,
   Lock,
   ArrowLeft,
+  ImagePlus,
 } from 'lucide-react';
 import type { AppView, OrgSettings } from '../../shared/types';
-import type { AppInfo } from '../api';
+import { api, type AppInfo } from '../api';
 import { inputCls, labelCls } from '../components/ui';
 
 export const SettingsView: React.FC<{
@@ -265,12 +266,25 @@ export const SettingsView: React.FC<{
                       className={inputCls}
                       value={form.thank_you_logo_url}
                       onChange={(e) => setForm({ ...form, thank_you_logo_url: e.target.value })}
-                      placeholder="./images/HLHFH-logo.png"
+                      placeholder="./images/donorbuilder-icon.svg"
                     />
                     <button
                       type="button"
+                      onClick={async () => {
+                        const res = await api.importLogoImage();
+                        if (!res.canceled && res.logoUrl) {
+                          setForm({ ...form, thank_you_logo_url: res.logoUrl });
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-xs font-medium text-emerald-800 hover:bg-emerald-100 shrink-0"
+                    >
+                      <ImagePlus className="w-3.5 h-3.5" />
+                      Import Image...
+                    </button>
+                    <button
+                      type="button"
                       onClick={() =>
-                        setForm({ ...form, thank_you_logo_url: './images/HLHFH-logo.png' })
+                        setForm({ ...form, thank_you_logo_url: './images/donorbuilder-icon.svg' })
                       }
                       className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 shrink-0"
                     >
